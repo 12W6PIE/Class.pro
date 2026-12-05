@@ -222,3 +222,7 @@ __marimo__/
 # External repositories
 _X_Pros/
 X_Pros/
+
+# Node / Frontend
+node_modules/
+*.local

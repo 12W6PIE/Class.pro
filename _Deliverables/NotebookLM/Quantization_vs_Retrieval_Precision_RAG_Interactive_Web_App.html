@@ -1,0 +1,2441 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="dashboard">
+  <meta name="design-style" content="carbon">
+  <title>Quantization Versus Retrieval Precision in Local Educational RAG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* 1. Carbon Light Theme Tokens */
+      --background: #ffffff;
+      --surface-container-low: #f4f4f4;
+      --surface-container: #f4f4f4;
+      --surface-container-high: #e0e0e0;
+
+      --on-surface: #161616;
+      --on-surface-variant: #525252;
+
+      --outline: #8d8d8d;
+      --outline-variant: #e0e0e0;
+
+      --primary: #0f62fe;
+      --on-primary: #ffffff;
+      --primary-container: #d0e2ff;
+      --on-primary-container: #161616;
+      --secondary: #6f6f6f;
+      --tertiary: #198038;
+      --error: #da1e28;
+      --on-error: #ffffff;
+
+      --data-1: #0f62fe;
+      --data-2: #6929c4;
+      --data-3: #005d5d;
+      --data-4: #9f1853;
+      --data-context: #8d8d8d;
+
+      --font-headline: 'IBM Plex Sans', sans-serif;
+      --font-body: 'IBM Plex Sans', sans-serif;
+      --font-label: 'IBM Plex Mono', monospace;
+
+      --rounded: 0.125rem;
+      --rounded-lg: 0.25rem;
+      --rounded-full: 0.75rem;
+
+      --shadow-1: 0 2px 6px rgb(0 0 0 / 0.1);
+      --shadow-2: 0 4px 12px rgb(0 0 0 / 0.12);
+      --rule: 1px solid var(--outline-variant);
+      --field-rule: 1px solid var(--outline);
+      --indicator: 2px solid var(--primary);
+
+      /* 2. Semantic & Tinted Surface Tokens */
+      --positive: #198038;
+      --warning: #8a6200;
+      --warning-fill: #f1c21b;
+      --positive-bg: color-mix(in srgb, var(--tertiary) 12%, var(--background));
+      --warning-bg: color-mix(in srgb, var(--warning-fill) 22%, var(--background));
+      --error-bg: color-mix(in srgb, var(--error) 12%, var(--background));
+      --primary-tint: color-mix(in srgb, var(--primary) 10%, var(--background));
+      --focus: var(--primary);
+
+      /* 3. Dashboard Type Scale & Spacing */
+      --display-size: clamp(1.65rem, 1.35rem + 1.15vw, 2.25rem);
+      --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      --subhead-size: clamp(1.02rem, 0.96rem + 0.25vw, 1.15rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.12vw, 1rem);
+      --label-size: 0.75rem;
+
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+
+      --background: #161616;
+      --surface-container-low: #202020;
+      --surface-container: #262626;
+      --surface-container-high: #393939;
+
+      --on-surface: #f4f4f4;
+      --on-surface-variant: #c6c6c6;
+
+      --outline: #8d8d8d;
+      --outline-variant: #393939;
+
+      --primary: #78a9ff;
+      --on-primary: #161616;
+      --primary-container: #002d9c;
+      --on-primary-container: #edf5ff;
+      --secondary: #a8a8a8;
+      --tertiary: #42be65;
+      --error: #ff8389;
+      --on-error: #161616;
+
+      --data-1: #78a9ff;
+      --data-2: #be95ff;
+      --data-3: #08bdba;
+      --data-4: #ff7eb6;
+      --data-context: #6f6f6f;
+
+      --positive: #42be65;
+      --warning: #f1c21b;
+      --warning-fill: #f1c21b;
+      --positive-bg: color-mix(in srgb, var(--tertiary) 16%, var(--background));
+      --warning-bg: color-mix(in srgb, var(--warning-fill) 18%, var(--background));
+      --error-bg: color-mix(in srgb, var(--error) 16%, var(--background));
+      --primary-tint: color-mix(in srgb, var(--primary) 14%, var(--background));
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.5;
+      transition: background-color var(--dur-short) var(--ease-in-out), color var(--dur-short) var(--ease-in-out);
+    }
+
+    header { position: static !important; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1280px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Typography */
+    .headline-display {
+      font-family: var(--font-headline);
+      font-weight: 300;
+      font-size: var(--display-size);
+      line-height: 1.15;
+      letter-spacing: 0;
+      margin: 0;
+    }
+    .headline-display strong {
+      font-weight: 600;
+    }
+    .section-heading {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--headline-size);
+      line-height: 1.2;
+      margin: 0;
+      color: var(--on-surface);
+    }
+    .sub-heading {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      line-height: 1.25;
+      margin: 0;
+      color: var(--on-surface);
+    }
+    .mono-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+    }
+    .mono-value {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+    .helper-text {
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+      margin: 0;
+    }
+
+    /* Header & Telemetry Bar */
+    .workbench-header {
+      border-bottom: var(--rule);
+      padding-bottom: var(--space-lg);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .header-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+      margin-bottom: var(--space-sm);
+    }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .lede {
+      color: var(--on-surface-variant);
+      margin: var(--space-sm) 0 0 0;
+      max-width: 68ch;
+      font-size: 0.96rem;
+    }
+
+    /* Badges & Tags */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      height: 24px;
+      padding: 0 var(--space-sm);
+      border-radius: var(--rounded-full);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      background-color: var(--surface-container-high);
+      color: var(--on-surface);
+      white-space: nowrap;
+    }
+    .tag-primary {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+    .tag-positive {
+      background-color: var(--positive-bg);
+      color: var(--positive);
+    }
+    .tag-warning {
+      background-color: var(--warning-bg);
+      color: var(--warning);
+    }
+    .tag-error {
+      background-color: var(--error-bg);
+      color: var(--error);
+    }
+
+    /* Carbon Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 0.875rem;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+      text-decoration: none;
+    }
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--on-primary);
+    }
+    .btn-primary:hover {
+      background-color: color-mix(in srgb, var(--primary) 86%, var(--on-surface));
+    }
+    .btn-secondary {
+      background-color: transparent;
+      color: var(--on-surface);
+      border: 1px solid var(--outline);
+    }
+    .btn-secondary:hover {
+      background-color: var(--surface-container-high);
+    }
+    .btn-ghost {
+      background-color: var(--surface-container);
+      color: var(--on-surface);
+      border: 1px solid var(--outline-variant);
+    }
+    .btn-ghost:hover {
+      background-color: var(--surface-container-high);
+    }
+    .btn[aria-pressed="true"] {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: var(--primary);
+    }
+
+    /* Flat Carbon Layers */
+    .layer {
+      background-color: var(--surface-container);
+      border-radius: 0;
+      padding: var(--space-md);
+    }
+    .layer-nested {
+      background-color: var(--surface-container-high);
+      padding: var(--space-md);
+    }
+    .layer-bordered {
+      background-color: var(--surface-container);
+      border: var(--rule);
+      padding: var(--space-md);
+    }
+    .section-head {
+      border-bottom: var(--rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-md);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-sm);
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .kpi-tile {
+      background-color: var(--surface-container);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      border-bottom: 2px solid transparent;
+    }
+    .kpi-tile.is-featured {
+      border-bottom: var(--indicator);
+    }
+    .kpi-value {
+      font-family: var(--font-label);
+      font-weight: 400;
+      font-size: clamp(1.5rem, 1.25rem + 0.8vw, 2rem);
+      line-height: 1.1;
+      color: var(--on-surface);
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-delta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .kpi-delta.is-positive {
+      color: var(--positive);
+    }
+
+    /* Executive Overview Split (8 + 4 asymmetry) */
+    .overview-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .hypothesis-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+    }
+    .hypothesis-card {
+      background-color: var(--background);
+      border: var(--rule);
+      border-left: 3px solid var(--primary);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .hypothesis-card.is-h2 { border-left-color: var(--data-2); }
+    .hypothesis-card.is-h3 { border-left-color: var(--tertiary); }
+
+    .hardware-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .hw-card {
+      background-color: var(--background);
+      border: var(--rule);
+      padding: var(--space-md);
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .hw-card:hover {
+      background-color: var(--surface-container-low);
+    }
+    .hw-card.is-selected {
+      border-left: 3px solid var(--primary);
+      background-color: var(--primary-tint);
+    }
+
+    /* Module Tabs */
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      border-bottom: var(--rule);
+      margin-bottom: var(--space-md);
+    }
+    .tab-btn {
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      color: var(--on-surface-variant);
+      padding: var(--space-sm) var(--space-md);
+      min-height: 44px;
+      cursor: pointer;
+      font-family: var(--font-headline);
+      font-weight: 500;
+      font-size: 0.9375rem;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+    }
+    .tab-btn:hover {
+      color: var(--on-surface);
+      background-color: var(--surface-container);
+    }
+    .tab-btn.is-active {
+      color: var(--on-surface);
+      font-weight: 600;
+      border-bottom: var(--indicator);
+    }
+    .tab-panel {
+      display: none;
+    }
+    .tab-panel.is-active {
+      display: block;
+      animation: fadeSlide var(--dur-short) var(--ease-out);
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Controls Bar */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: var(--space-md);
+      align-items: end;
+      background-color: var(--surface-container);
+      padding: var(--space-md);
+      margin-bottom: var(--space-md);
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .control-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .control-select {
+      height: 44px;
+      background-color: var(--background);
+      color: var(--on-surface);
+      border: 0;
+      border-bottom: var(--field-rule);
+      padding: 0 var(--space-lg) 0 var(--space-md);
+      cursor: pointer;
+    }
+    .control-range {
+      width: 100%;
+      height: 44px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      margin: 0;
+    }
+    .segmented-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .seg-btn {
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+      background-color: var(--background);
+      color: var(--on-surface);
+      border: 1px solid var(--outline-variant);
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 500;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .seg-btn:hover {
+      background-color: var(--surface-container-high);
+    }
+    .seg-btn.is-active {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+
+    /* Two-column analytical workspaces */
+    .workspace-split {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .workspace-equal {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Notifications / Alerts */
+    .notice-strip {
+      background-color: var(--surface-container);
+      border-left: 3px solid var(--primary);
+      padding: var(--space-sm) var(--space-md);
+      display: flex;
+      gap: var(--space-sm);
+      align-items: flex-start;
+      margin-bottom: var(--space-md);
+    }
+    .notice-strip.is-warning {
+      border-left-color: var(--warning-fill);
+      background-color: var(--warning-bg);
+    }
+    .notice-strip.is-error {
+      border-left-color: var(--error);
+      background-color: var(--error-bg);
+    }
+    .notice-strip.is-positive {
+      border-left-color: var(--tertiary);
+      background-color: var(--positive-bg);
+    }
+
+    /* Code & Evidence Viewer */
+    .code-well {
+      background-color: var(--background);
+      border: var(--rule);
+      padding: var(--space-md);
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+      line-height: 1.55;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .span-gold {
+      background-color: var(--positive-bg);
+      color: var(--on-surface);
+      border-bottom: 2px solid var(--tertiary);
+      padding: 1px 2px;
+    }
+    .span-broken {
+      background-color: var(--error-bg);
+      color: var(--on-surface);
+      border-bottom: 2px dashed var(--error);
+      padding: 1px 2px;
+    }
+
+    /* Charts */
+    .chart-box {
+      background-color: var(--surface-container);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .chart-wrap {
+      width: 100%;
+      min-height: 290px;
+      position: relative;
+    }
+    .chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+      align-items: center;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      display: inline-block;
+    }
+
+    /* Carbon Data Tables */
+    .table-scroll {
+      overflow-x: auto;
+      border-top: var(--rule);
+      border-bottom: var(--rule);
+    }
+    table.carbon-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    .carbon-table thead th {
+      background-color: var(--surface-container-high);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      text-align: left;
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--rule);
+      white-space: nowrap;
+    }
+    .carbon-table thead th.num,
+    .carbon-table tbody td.num {
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+    .carbon-table tbody tr {
+      border-bottom: var(--rule);
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .carbon-table tbody tr:nth-child(even) {
+      background-color: var(--surface-container-low);
+    }
+    .carbon-table tbody tr.is-clickable {
+      cursor: pointer;
+    }
+    .carbon-table tbody tr.is-clickable:hover {
+      background-color: var(--surface-container-high);
+    }
+    .carbon-table tbody tr.is-selected {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+    .carbon-table tbody td {
+      padding: var(--space-sm) var(--space-md);
+      vertical-align: middle;
+    }
+
+    /* Probe Explorer & Claim NLI */
+    .probe-list {
+      display: flex;
+      flex-direction: column;
+      border-top: var(--rule);
+    }
+    .probe-item {
+      width: 100%;
+      text-align: left;
+      background-color: var(--background);
+      border: 0;
+      border-bottom: var(--rule);
+      border-left: 2px solid transparent;
+      padding: var(--space-sm) var(--space-md);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      color: var(--on-surface);
+      min-height: 44px;
+    }
+    .probe-item:hover {
+      background-color: var(--surface-container-low);
+    }
+    .probe-item.is-active {
+      background-color: var(--primary-tint);
+      border-left: 2px solid var(--primary);
+    }
+    .claim-card {
+      background-color: var(--background);
+      border: var(--rule);
+      border-left: 3px solid var(--outline);
+      padding: var(--space-sm) var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .claim-card.entailed { border-left-color: var(--tertiary); }
+    .claim-card.neutral { border-left-color: var(--warning-fill); }
+    .claim-card.contradiction { border-left-color: var(--error); }
+
+    /* Progress / Gauge Bars */
+    .meter-track {
+      height: 8px;
+      background-color: var(--surface-container-high);
+      width: 100%;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      background-color: var(--primary);
+      transition: width var(--dur-short) var(--ease-out);
+    }
+    .meter-fill.is-positive { background-color: var(--tertiary); }
+    .meter-fill.is-warning { background-color: var(--warning-fill); }
+    .meter-fill.is-error { background-color: var(--error); }
+
+    /* Footer / Provenance */
+    .citations-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .citation-item {
+      background-color: var(--surface-container);
+      border-top: var(--indicator);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    @media (max-width: 960px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .overview-grid { grid-template-columns: 1fr; }
+      .hypothesis-grid { grid-template-columns: 1fr; }
+      .workspace-split { grid-template-columns: 1fr; }
+      .workspace-equal { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid { padding: var(--space-md); gap: var(--space-md); }
+      .workbench-header { grid-template-columns: 1fr; }
+      .header-actions { justify-content: flex-start; }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .tab-btn { width: 100%; justify-content: flex-start; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-grid">
+    <!-- HEADER & TELEMETRY STATUS BAR -->
+    <header class="workbench-header">
+      <div>
+        <div class="header-meta-row">
+          <span class="tag tag-primary">OpenStax Python 300-Item Benchmark</span>
+          <span class="tag">150 Conceptual · 105 Syntactic · 45 Abstention</span>
+          <span class="tag tag-warning">Simulated Benchmark Preview Data</span>
+        </div>
+        <h1 class="headline-display">Quantization <strong>Versus Retrieval Precision</strong> in Local Educational RAG</h1>
+        <p class="lede">
+          Empirical evaluation workbench comparing structure-aware hybrid retrieval against 4-bit to 8-bit GGUF quantization and closed-book memorization baselines over OpenStax <em>Introduction to Python Programming</em> under consumer hardware constraints.
+        </p>
+      </div>
+      <div class="header-actions">
+        <span class="tag" title="Network isolation protocol">
+          <i data-lucide="shield-check" style="width:14px;height:14px;" aria-hidden="true"></i>
+          Docker v26.1.0 (--network none)
+        </span>
+        <span class="tag tag-positive" title="Pinned model runtime">
+          <i data-lucide="lock" style="width:14px;height:14px;" aria-hidden="true"></i>
+          Ollama v0.1.32 · T=0.0 · SHA-256
+        </span>
+        <button type="button" id="theme-toggle-btn" class="btn btn-secondary" onclick="toggleTheme()" aria-label="Toggle light and dark academic theme">
+          <i data-lucide="moon" id="theme-icon" style="width:16px;height:16px;" aria-hidden="true"></i>
+          <span id="theme-label">Dark Mode</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- TOP-LINE KPI SUMMARY STRIP -->
+    <section aria-label="Headline benchmark metrics">
+      <div class="kpi-grid">
+        <div class="kpi-tile is-featured">
+          <span class="mono-label">Study 1 · Peak nDCG@10</span>
+          <span class="kpi-value">0.792</span>
+          <span class="kpi-delta is-positive">+0.258 vs. 0.534 Fixed-Window</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="mono-label">Study 2 · Net NLI Faithfulness</span>
+          <span class="kpi-value">+0.430</span>
+          <span class="kpi-delta is-positive">0.742 RAG vs. 0.312 Closed-Book (8B Q4)</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="mono-label">Q4_K_M Schema Fragility</span>
+          <span class="kpi-value">19.4%</span>
+          <span class="kpi-delta">Format failure spike vs. 1.6% at Q8_0</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="mono-label">Statistical Calibration</span>
+          <span class="kpi-value">κ ≥ 0.70</span>
+          <span class="kpi-delta is-positive">10,000 paired bootstrap · p<sub>adj</sub> &lt; 0.05</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1: EXECUTIVE OVERVIEW & HARDWARE SETUP -->
+    <section aria-labelledby="overview-heading">
+      <div class="section-head">
+        <div>
+          <span class="mono-label">Section 01 · Research Framing</span>
+          <h2 id="overview-heading" class="section-heading">Executive Overview, Hypotheses &amp; Consumer Hardware Testbeds</h2>
+        </div>
+        <span class="mono-label">255 Answerable QA + 45 Unanswerable Probes</span>
+      </div>
+
+      <div class="overview-grid">
+        <div class="layer">
+          <h3 class="sub-heading">Core Engineering Problem</h3>
+          <p class="helper-text" style="margin-top: var(--space-xs); color: var(--on-surface); max-width: 68ch;">
+            Deploying local RAG assistants for computer science textbooks on consumer laptops or free cloud GPUs creates a two-sided bottleneck. Naive 512-token slicing causes severe <strong>evidence fragmentation</strong>—stripping 31% of table headers, causing up to 81% of unrecovered evidence drops, and triggering a <code>-0.033</code> nDCG@10 hybrid fusion collapse when noisy passages are fused without reranking. Conversely, shrinking 3B–14B generators to 4-bit GGUF accelerates memory-bandwidth-bound decode (+20% to +64%), but introduces non-monotonic <strong>format failure spikes</strong> (19.4% at Q4_K_M) that break structured abstention and incur a -10% to -17% CPU K-quant prefill unpacking penalty.
+          </p>
+
+          <div class="hypothesis-grid">
+            <div class="hypothesis-card">
+              <span class="mono-label">Hypothesis H1 · Retrieval</span>
+              <strong>Structure + Reranking</strong>
+              <p class="helper-text">Markdown discourse segmentation plus Tree-sitter AST S-expressions and cross-encoder reranking eliminate table-header stripping and achieve nDCG@10 ≥ 0.790.</p>
+            </div>
+            <div class="hypothesis-card is-h2">
+              <span class="mono-label">Hypothesis H2 · Quantization</span>
+              <strong>RAG Outweighs Bit Loss</strong>
+              <p class="helper-text">Grounded retrieval delivers at least +0.430 NLI faithfulness over closed-book memorization (0.312 baseline), while Q5_K_M/Q8_0 curb Q4_K_M refusal schema failures.</p>
+            </div>
+            <div class="hypothesis-card is-h3">
+              <span class="mono-label">Hypothesis H3 · Rigor</span>
+              <strong>Claim NLI &amp; Calibration</strong>
+              <p class="helper-text">DeBERTa-v3-large-MNLI atomic claim verification paired with 10,000 bootstrap CIs (p<sub>adj</sub> &lt; 0.05) and human calibration (κ ≥ 0.70) mitigates judge bias.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="layer">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-sm);">
+            <h3 class="sub-heading">Consumer Hardware Targets</h3>
+            <span class="mono-label">Select Active Target</span>
+          </div>
+          <div class="hardware-stack">
+            <button type="button" id="overview-hw-cpu" class="hw-card is-selected" onclick="selectHardware('cpu')">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong>Windows 11 CPU Laptop</strong>
+                <span class="tag tag-warning">8 GB / 16 GB RAM</span>
+              </div>
+              <span class="helper-text">Memory-bandwidth-bound decode; K-quant variable block unpacking incurs -10% to -17% prefill throughput penalty.</span>
+              <span class="mono-label" style="margin-top:var(--space-xs);">Target: 3B–8B GGUF (Q4_K_M / Q5_K_M)</span>
+            </button>
+
+            <button type="button" id="overview-hw-t4" class="hw-card" onclick="selectHardware('t4')">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong>Google Colab Free T4 GPU</strong>
+                <span class="tag tag-positive">16 GB VRAM</span>
+              </div>
+              <span class="helper-text">Parallel tensor core prefill eliminates K-quant unpacking stall; fits up to 14B Q5_K_M (10.5 GB) or 14B Q8_0 (15.8 GB tight).</span>
+              <span class="mono-label" style="margin-top:var(--space-xs);">Target: 8B–14B GGUF (Q5_K_M / Q8_0)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: INTERACTIVE 4-MODULE WORKBENCH -->
+    <section aria-labelledby="workbench-heading">
+      <div class="section-head">
+        <div>
+          <span class="mono-label">Section 02 · Interactive Evaluation Workbench</span>
+          <h2 id="workbench-heading" class="section-heading">Experimental Modules (Study 1, Study 2, Faithfulness &amp; Reproducibility)</h2>
+        </div>
+        <span class="mono-label" id="active-hw-banner">Active Hardware Profile: Windows 11 CPU</span>
+      </div>
+
+      <!-- Tab Navigation -->
+      <div class="tab-bar" role="tablist" aria-label="Workbench modules">
+        <button type="button" role="tab" id="tab-btn-study1" class="tab-btn is-active" aria-selected="true" aria-controls="panel-study1" onclick="switchTab('study1')">
+          <i data-lucide="layers" style="width:16px;height:16px;" aria-hidden="true"></i>
+          1. Study 1: Retrieval Comparator
+        </button>
+        <button type="button" role="tab" id="tab-btn-study2" class="tab-btn" aria-selected="false" aria-controls="panel-study2" onclick="switchTab('study2')">
+          <i data-lucide="cpu" style="width:16px;height:16px;" aria-hidden="true"></i>
+          2. Study 2: Quantization Matrix
+        </button>
+        <button type="button" role="tab" id="tab-btn-study3" class="tab-btn" aria-selected="false" aria-controls="panel-study3" onclick="switchTab('study3')">
+          <i data-lucide="check-square" style="width:16px;height:16px;" aria-hidden="true"></i>
+          3. Faithfulness &amp; Abstention
+        </button>
+        <button type="button" role="tab" id="tab-btn-study4" class="tab-btn" aria-selected="false" aria-controls="panel-study4" onclick="switchTab('study4')">
+          <i data-lucide="activity" style="width:16px;height:16px;" aria-hidden="true"></i>
+          4. Hardware &amp; Reproducibility
+        </button>
+      </div>
+
+      <!-- MODULE 1: STUDY 1 RETRIEVAL STRATEGY COMPARATOR -->
+      <div id="panel-study1" role="tabpanel" aria-labelledby="tab-btn-study1" class="tab-panel is-active">
+        <div class="controls-grid">
+          <div class="control-group" style="grid-column: span 2;">
+            <span class="control-label">Retrieval Paradigm</span>
+            <div class="segmented-row" role="group" aria-label="Retrieval strategy selection">
+              <button type="button" id="s1-btn-fixed" class="seg-btn" onclick="setStudy1Paradigm('fixed')">Fixed-Window Dense (512-tok)</button>
+              <button type="button" id="s1-btn-structure" class="seg-btn" onclick="setStudy1Paradigm('structure')">Structure-Aware (MD + AST)</button>
+              <button type="button" id="s1-btn-hybrid" class="seg-btn is-active" onclick="setStudy1Paradigm('hybrid')">Hybrid BM25 + Dense + Rerank</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="s1-topk-slider" class="control-label">
+              <span>Top-k Retrieval Cutoff</span>
+              <span id="s1-topk-val" class="mono-value">k = 5</span>
+            </label>
+            <input type="range" id="s1-topk-slider" class="control-range" min="1" max="10" step="1" value="5" oninput="setStudy1TopK(this.value)">
+          </div>
+
+          <div class="control-group">
+            <label for="s1-span-slider" class="control-label">
+              <span>Gold Span Match Threshold</span>
+              <span id="s1-span-val" class="mono-value">≥ 50%</span>
+            </label>
+            <input type="range" id="s1-span-slider" class="control-range" min="40" max="90" step="5" value="50" oninput="setStudy1Threshold(this.value)">
+          </div>
+
+          <div class="control-group">
+            <label for="s1-rerank-select" class="control-label">
+              <span>Cross-Encoder Reranker (Hybrid)</span>
+            </label>
+            <select id="s1-rerank-select" class="control-select" onchange="setStudy1Rerank(this.value)">
+              <option value="on" selected>Enabled (Denoising-First)</option>
+              <option value="off">Disabled (First-Stage Fusion Only)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Study 1 Metrics Row -->
+        <div class="kpi-grid" style="margin-bottom: var(--space-md);">
+          <div class="kpi-tile is-featured">
+            <span class="mono-label" id="s1-recall-label">Recall@5</span>
+            <span class="kpi-value" id="s1-recall-val">0.865</span>
+            <span class="kpi-delta is-positive" id="s1-recall-delta">+0.253 vs. Fixed baseline</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="mono-label">Mean Reciprocal Rank (MRR)</span>
+            <span class="kpi-value" id="s1-mrr-val">0.768</span>
+            <span class="kpi-delta is-positive" id="s1-mrr-delta">+0.283 vs. Fixed baseline</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="mono-label">nDCG@10</span>
+            <span class="kpi-value" id="s1-ndcg-val">0.792</span>
+            <span class="kpi-delta is-positive" id="s1-ndcg-delta">Target ≥ 0.790 satisfied</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="mono-label">Context Token Inflation</span>
+            <span class="kpi-value" id="s1-inflation-val">+6.1%</span>
+            <span class="kpi-delta" id="s1-inflation-detail">MD +4.2% · AST +8.6% · Combined +6.1%</span>
+          </div>
+        </div>
+
+        <div id="s1-alert-banner" class="notice-strip is-positive">
+          <i data-lucide="check-circle-2" style="width:18px;height:18px;flex-shrink:0;" aria-hidden="true"></i>
+          <div id="s1-alert-text" class="helper-text" style="color:var(--on-surface);">
+            <strong>Zero Header Disassociation:</strong> Structure-aware Markdown discourse boundaries paired with Tree-sitter AST S-expressions preserve 100% of table column headers and function scopes.
+          </div>
+        </div>
+
+        <div class="workspace-split">
+          <!-- Study 1 Chart -->
+          <div class="chart-box">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:var(--space-sm);">
+              <div>
+                <h3 class="sub-heading">Study 1 Retrieval Ablation &amp; Cutoff Curve</h3>
+                <span class="mono-label">OpenStax Python 255 Answerable QA · Recall@5, MRR, nDCG@10</span>
+              </div>
+              <div class="chart-legend">
+                <span class="legend-item"><span class="legend-swatch" style="background:var(--data-context);"></span>Fixed-Window</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:var(--data-2);"></span>Structure-Aware</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:var(--data-1);"></span>Hybrid + Rerank</span>
+              </div>
+            </div>
+            <div id="s1-chart-container" class="chart-wrap"></div>
+            <span class="mono-label">Source: Study 1 Retrieval Ablation · Strict span overlap (≥50% target span or ≥80% chunk containment)</span>
+          </div>
+
+          <!-- Gold Evidence Span Inspector -->
+          <div class="layer">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-sm); margin-bottom:var(--space-sm);">
+              <h3 class="sub-heading">Gold Evidence Span Inspector</h3>
+              <select id="s1-sample-select" class="control-select" style="height:36px; font-size:0.8125rem;" aria-label="Select OpenStax Python inspection sample" onchange="setStudy1Sample(this.value)">
+                <option value="table">Sample A: Sequence Operators Table (Ch. 7)</option>
+                <option value="ast">Sample B: Mutable Default Args AST (Ch. 5)</option>
+              </select>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-xs);">
+              <span class="mono-label" id="s1-span-status-label">Retrieved Evidence Span Coverage</span>
+              <span class="tag tag-positive" id="s1-span-match-badge">94% Span Coverage · PASS</span>
+            </div>
+            <div id="s1-code-viewer" class="code-well"></div>
+            <p class="helper-text" id="s1-inspector-note" style="margin-top:var(--space-sm);"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODULE 2: STUDY 2 QUANTIZATION VS CLOSED-BOOK MATRIX -->
+      <div id="panel-study2" role="tabpanel" aria-labelledby="tab-btn-study2" class="tab-panel">
+        <div class="controls-grid">
+          <div class="control-group">
+            <span class="control-label">Model Parameter Scale</span>
+            <div class="segmented-row" role="group" aria-label="Model scale selector">
+              <button type="button" id="s2-scale-3B" class="seg-btn" onclick="setStudy2Scale('3B')">3B</button>
+              <button type="button" id="s2-scale-8B" class="seg-btn is-active" onclick="setStudy2Scale('8B')">8B</button>
+              <button type="button" id="s2-scale-14B" class="seg-btn" onclick="setStudy2Scale('14B')">14B</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="s2-quant-slider" class="control-label">
+              <span>GGUF Bit-Precision</span>
+              <span id="s2-quant-val" class="mono-value">Q4_K_M (4-bit)</span>
+            </label>
+            <input type="range" id="s2-quant-slider" class="control-range" min="0" max="2" step="1" value="0" oninput="setStudy2QuantIndex(this.value)">
+          </div>
+
+          <div class="control-group">
+            <label for="s2-ram-slider" class="control-label">
+              <span>System RAM / VRAM Budget</span>
+              <span id="s2-ram-val" class="mono-value">8 GB</span>
+            </label>
+            <input type="range" id="s2-ram-slider" class="control-range" min="4" max="24" step="2" value="8" oninput="setStudy2RamBudget(this.value)">
+          </div>
+
+          <div class="control-group">
+            <label for="s2-baseline-select" class="control-label">
+              <span>Comparison Mode</span>
+            </label>
+            <select id="s2-baseline-select" class="control-select" onchange="setStudy2CompareMode(this.value)">
+              <option value="rag_vs_cb" selected>RAG vs. Closed-Book 8B Q4_K_M</option>
+              <option value="rag_only">RAG Configurations Only</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Study 2 KPI Strip -->
+        <div class="kpi-grid" style="margin-bottom: var(--space-md);">
+          <div class="kpi-tile is-featured">
+            <span class="mono-label">Memory Footprint</span>
+            <span class="kpi-value" id="s2-mem-val">5.2 GB</span>
+            <span class="kpi-delta is-positive" id="s2-mem-fit">Fits inside 8 GB budget</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="mono-label" id="s2-speed-label">Decode Speed (CPU)</span>
+            <span class="kpi-value" id="s2-decode-val">18.4 tok/s</span>
+            <span class="kpi-delta" id="s2-prefill-val">Prefill: 41.2 tok/s (-14% K-quant)</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="mono-label">NLI Faithfulness (RAG)</span>
+            <span class="kpi-value" id="s2-faith-val">0.742</span>
+            <span class="kpi-delta is-positive" id="s2-faith-delta">+0.430 vs. 0.312 Closed-Book</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="mono-label">Format Failure Spike Risk</span>
+            <span class="kpi-value" id="s2-fail-val">19.4%</span>
+            <span class="kpi-delta" id="s2-abstain-val">Abstention Acc: 78.2% (vs. 13.3% CB)</span>
+          </div>
+        </div>
+
+        <div id="s2-risk-banner" class="notice-strip is-warning">
+          <i data-lucide="alert-triangle" style="width:18px;height:18px;flex-shrink:0;" aria-hidden="true"></i>
+          <div id="s2-risk-text" class="helper-text" style="color:var(--on-surface);"></div>
+        </div>
+
+        <div class="workspace-split">
+          <!-- Study 2 Chart -->
+          <div class="chart-box">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:var(--space-sm);">
+              <div>
+                <h3 class="sub-heading">RAG Faithfulness vs. Closed-Book &amp; Decode Speedup</h3>
+                <span class="mono-label">3B / 8B / 14B across Q4_K_M, Q5_K_M, Q8_0 vs. 8B Q4_K_M Closed-Book (0.312)</span>
+              </div>
+              <div class="chart-legend">
+                <span class="legend-item"><span class="legend-swatch" style="background:var(--data-1);"></span>RAG NLI Faithfulness</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:var(--data-3);"></span>Abstention Compliance</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:var(--error);"></span>Closed-Book Baseline (0.312)</span>
+              </div>
+            </div>
+            <div id="s2-chart-container" class="chart-wrap"></div>
+            <span class="mono-label">Source: Study 2 GGUF Matrix · 4-bit achieves +20% to +64% decode speedup over 8-bit</span>
+          </div>
+
+          <!-- Study 2 Full 9-row Matrix Table -->
+          <div class="layer" style="padding:0;">
+            <div style="padding:var(--space-md); border-bottom:var(--rule); display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <h3 class="sub-heading">GGUF Telemetry Matrix</h3>
+                <span class="mono-label">Click any row to inspect</span>
+              </div>
+              <span class="tag" id="s2-hw-tag">Windows 11 CPU</span>
+            </div>
+            <div class="table-scroll">
+              <table class="carbon-table" aria-label="GGUF quantization matrix telemetry">
+                <thead>
+                  <tr>
+                    <th>Config</th>
+                    <th class="num">RAM (GB)</th>
+                    <th class="num">Decode</th>
+                    <th class="num">NLI Faith.</th>
+                    <th class="num">Format Fail</th>
+                  </tr>
+                </thead>
+                <tbody id="s2-matrix-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODULE 3: FAITHFULNESS & ABSTENTION INSPECTOR -->
+      <div id="panel-study3" role="tabpanel" aria-labelledby="tab-btn-study3" class="tab-panel">
+        <div class="controls-grid">
+          <div class="control-group" style="grid-column: span 2;">
+            <span class="control-label">Benchmark Subset Filter (300-Item Suite)</span>
+            <div class="segmented-row" role="group" aria-label="Benchmark query filter">
+              <button type="button" id="s3-filter-all" class="seg-btn is-active" onclick="setStudy3Filter('all')">All Probes (300)</button>
+              <button type="button" id="s3-filter-conceptual" class="seg-btn" onclick="setStudy3Filter('conceptual')">Conceptual QA (150)</button>
+              <button type="button" id="s3-filter-syntactic" class="seg-btn" onclick="setStudy3Filter('syntactic')">Syntactic QA (105)</button>
+              <button type="button" id="s3-filter-abstention" class="seg-btn" onclick="setStudy3Filter('abstention')">Abstention Probes (45)</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="s3-quant-compare" class="control-label">
+              <span>Inspect Generator Output Under</span>
+            </label>
+            <select id="s3-quant-compare" class="control-select" onchange="setStudy3QuantMode(this.value)">
+              <option value="q8" selected>8B Q8_0 + Hybrid RAG (Compliant)</option>
+              <option value="q4">8B Q4_K_M + Hybrid RAG (Format Risk)</option>
+              <option value="closed">8B Q4_K_M Closed-Book (No Retrieval)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="workspace-split" style="margin-bottom: var(--space-lg);">
+          <!-- Left: Probe List + Claim NLI Viewer -->
+          <div class="layer">
+            <h3 class="sub-heading" style="margin-bottom:var(--space-sm);">DeBERTa-v3-large-MNLI Claim &amp; Refusal Inspector</h3>
+            <div id="s3-probe-list" class="probe-list" style="margin-bottom:var(--space-md);"></div>
+            <div id="s3-probe-detail"></div>
+          </div>
+
+          <!-- Right: Statistical Rigor & Calibration -->
+          <div style="display:flex; flex-direction:column; gap:var(--space-md);">
+            <div class="chart-box">
+              <div>
+                <h3 class="sub-heading">10,000 Paired Bootstrap 95% CIs &amp; Holm-Bonferroni</h3>
+                <span class="mono-label">Non-parametric significance across primary contrasts (p<sub>adj</sub> &lt; 0.05)</span>
+              </div>
+              <div id="s3-bootstrap-chart" class="chart-wrap" style="min-height:220px;"></div>
+            </div>
+
+            <div class="layer">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-sm);">
+                <div>
+                  <h3 class="sub-heading">Human–LLM Judge Calibration</h3>
+                  <span class="mono-label">100-Item Stratified Audit · Target κ ≥ 0.70</span>
+                </div>
+                <span class="tag tag-positive">Cohen's κ = 0.76 (PASS)</span>
+              </div>
+              <div class="table-scroll">
+                <table class="carbon-table" aria-label="Human versus DeBERTa-calibrated judge agreement matrix">
+                  <thead>
+                    <tr>
+                      <th>Human \ Judge</th>
+                      <th class="num">Entailed</th>
+                      <th class="num">Neutral</th>
+                      <th class="num">Contradict</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Entailed</strong></td>
+                      <td class="num" style="color:var(--positive); font-weight:600;">48</td>
+                      <td class="num">5</td>
+                      <td class="num">1</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Neutral</strong></td>
+                      <td class="num">4</td>
+                      <td class="num" style="color:var(--positive); font-weight:600;">21</td>
+                      <td class="num">2</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Contradiction</strong></td>
+                      <td class="num">1</td>
+                      <td class="num">2</td>
+                      <td class="num" style="color:var(--positive); font-weight:600;">16</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="helper-text" style="margin-top:var(--space-xs);">
+                85% raw agreement (85/100 items), Cohen's κ = 0.76 across 100 human-calibrated items, exceeding the κ ≥ 0.70 reliability gate.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODULE 4: HARDWARE & REPRODUCIBILITY MONITOR -->
+      <div id="panel-study4" role="tabpanel" aria-labelledby="tab-btn-study4" class="tab-panel">
+        <div class="controls-grid">
+          <div class="control-group">
+            <span class="control-label">Execution Target</span>
+            <div class="segmented-row" role="group" aria-label="Hardware execution target">
+              <button type="button" id="s4-hw-cpu" class="seg-btn is-active" onclick="selectHardware('cpu')">Windows 11 CPU (8GB/16GB)</button>
+              <button type="button" id="s4-hw-t4" class="seg-btn" onclick="selectHardware('t4')">Google Colab Free T4 GPU</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label">Container &amp; Runtime Isolation</span>
+            <div style="display:flex; flex-wrap:wrap; gap:var(--space-xs); align-items:center; min-height:44px;">
+              <span class="tag tag-positive">Docker v26.1.0 (--network none)</span>
+              <span class="tag tag-primary">Ollama v0.1.32 (T=0.0)</span>
+            </div>
+          </div>
+
+          <div class="control-group" style="align-items:flex-end;">
+            <button type="button" id="zenodo-export-btn" class="btn btn-primary" onclick="exportZenodoBundle()">
+              <i data-lucide="download" style="width:16px;height:16px;" aria-hidden="true"></i>
+              Export Zenodo DataCite DOI Bundle
+            </button>
+          </div>
+        </div>
+
+        <div id="zenodo-status-area" style="display:none;" class="notice-strip is-positive">
+          <i data-lucide="package-check" style="width:18px;height:18px;flex-shrink:0;" aria-hidden="true"></i>
+          <div style="width:100%;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-sm);">
+              <strong>Zenodo DataCite v4.5 Archive Bundle Generated</strong>
+              <span class="mono-label">DOI: 10.5281/zenodo.1428571 (Simulated)</span>
+            </div>
+            <p class="helper-text" style="color:var(--on-surface); margin-top:var(--space-xs);">
+              Packaged MLflow v2.12.1 run metrics, Langfuse claim-NLI trace spans, and SHA-256 model digests into <code>zenodo-datacite-bundle.json</code>.
+            </p>
+            <pre id="zenodo-preview-json" class="code-well" style="margin-top:var(--space-sm); max-height:180px;"></pre>
+          </div>
+        </div>
+
+        <div class="workspace-equal">
+          <!-- Bottleneck Gauges -->
+          <div class="layer">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-md);">
+              <div>
+                <h3 class="sub-heading">Prefill vs. Decode Hardware Bottlenecks</h3>
+                <span class="mono-label" id="s4-bottleneck-sub">Windows 11 CPU · K-Quant Block Unpacking Telemetry</span>
+              </div>
+              <span class="tag tag-warning" id="s4-penalty-badge">-10% to -17% CPU Prefill</span>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:var(--space-md);">
+              <div>
+                <div style="display:flex; justify-content:space-between; margin-bottom:var(--space-xs);">
+                  <span class="mono-label">Context Prefill Efficiency (Compute / Unpack)</span>
+                  <span class="mono-value" id="s4-prefill-eff">84% (-16% K-Quant Penalty)</span>
+                </div>
+                <div class="meter-track"><div id="s4-prefill-bar" class="meter-fill is-warning" style="width:84%;"></div></div>
+              </div>
+
+              <div>
+                <div style="display:flex; justify-content:space-between; margin-bottom:var(--space-xs);">
+                  <span class="mono-label">Decode Bandwidth Utilization (TPOT)</span>
+                  <span class="mono-value" id="s4-decode-eff">54.3 ms/token (18.4 tok/s)</span>
+                </div>
+                <div class="meter-track"><div id="s4-decode-bar" class="meter-fill" style="width:62%;"></div></div>
+              </div>
+
+              <div>
+                <div style="display:flex; justify-content:space-between; margin-bottom:var(--space-xs);">
+                  <span class="mono-label">Peak Memory Saturation (8B Q4_K_M + Index)</span>
+                  <span class="mono-value" id="s4-mem-sat">6.1 GB / 8.0 GB (76%)</span>
+                </div>
+                <div class="meter-track"><div id="s4-mem-bar" class="meter-fill is-positive" style="width:76%;"></div></div>
+              </div>
+            </div>
+
+            <div id="s4-hw-explanation" class="notice-strip" style="margin-top:var(--space-md); margin-bottom:0;">
+              <i data-lucide="info" style="width:18px;height:18px;flex-shrink:0;" aria-hidden="true"></i>
+              <span class="helper-text" style="color:var(--on-surface);"></span>
+            </div>
+          </div>
+
+          <!-- Immutable SHA-256 & MLflow / Langfuse Trace Table -->
+          <div class="layer" style="padding:0;">
+            <div style="padding:var(--space-md); border-bottom:var(--rule); display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <h3 class="sub-heading">Experiment Lineage &amp; Digest Ledger</h3>
+                <span class="mono-label">MLflow v2.12.1 · Langfuse · Immutable Ollama SHA-256 Pinning (T = 0.0)</span>
+              </div>
+              <span class="tag tag-positive">Verified</span>
+            </div>
+            <div class="table-scroll">
+              <table class="carbon-table" aria-label="Model digest and MLflow run telemetry">
+                <thead>
+                  <tr>
+                    <th>Model Artifact</th>
+                    <th>SHA-256 Digest</th>
+                    <th class="num">MLflow Run</th>
+                    <th class="num">Langfuse Traces</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>llama3.2-3b-q4_k_m</strong></td>
+                    <td class="mono-value">e3b0c442…98fc1c14</td>
+                    <td class="num">run_041a</td>
+                    <td class="num">300 / 300</td>
+                  </tr>
+                  <tr>
+                    <td><strong>llama3.1-8b-q4_k_m</strong></td>
+                    <td class="mono-value">8f434346…6b2a09d1</td>
+                    <td class="num">run_042b</td>
+                    <td class="num">300 / 300</td>
+                  </tr>
+                  <tr>
+                    <td><strong>llama3.1-8b-q5_k_m</strong></td>
+                    <td class="mono-value">2c26b46b…7d1e4a08</td>
+                    <td class="num">run_043c</td>
+                    <td class="num">300 / 300</td>
+                  </tr>
+                  <tr>
+                    <td><strong>llama3.1-8b-q8_0</strong></td>
+                    <td class="mono-value">4e074085…3957f81a</td>
+                    <td class="num">run_044d</td>
+                    <td class="num">300 / 300</td>
+                  </tr>
+                  <tr>
+                    <td><strong>qwen2.5-14b-q5_k_m</strong></td>
+                    <td class="mono-value">ef2d127d…284d72c9</td>
+                    <td class="num">run_045e</td>
+                    <td class="num">300 / 300</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: GROUNDED SYNTHESIS & CITATIONS -->
+    <section aria-labelledby="citations-heading">
+      <div class="section-head">
+        <div>
+          <span class="mono-label">Section 03 · Grounded Research Synthesis</span>
+          <h2 id="citations-heading" class="section-heading">Pain Points, 2025–2026 SOTA Solutions &amp; Grounded Citations</h2>
+        </div>
+        <span class="mono-label">OpenStax Corpus · Empirical Literature Mapping</span>
+      </div>
+
+      <div class="table-scroll" style="margin-bottom: var(--space-lg);">
+        <table class="carbon-table" aria-label="Engineering pain points mapped to 2025-2026 SOTA solutions">
+          <thead>
+            <tr>
+              <th>Identified Pain Point</th>
+              <th>2025–2026 SOTA Solution</th>
+              <th>Observed Benchmark Evidence</th>
+              <th>Trade-off / Limitation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Evidence Fragmentation &amp; Code Splitting</strong></td>
+              <td>Structure-aware Markdown discourse segmentation + Tree-sitter AST S-expressions</td>
+              <td>Eliminates 31% table-header loss and up to 81% unrecovered evidence drops; lifts Recall@5 from 0.612 to 0.782</td>
+              <td>Token overhead inflation (+4.2% Markdown, +8.6% AST, +6.1% Combined)</td>
+            </tr>
+            <tr>
+              <td><strong>Hybrid Fusion Tax &amp; Routing Collapse</strong></td>
+              <td>Denoising-first Hybrid BM25 + Dense retrieval with Cross-Encoder reranking</td>
+              <td>Resolves -0.033 nDCG@10 routing collapse; raises nDCG@10 to 0.792 and MRR to 0.768</td>
+              <td>Adds second-stage cross-encoder latency (~45–110 ms/query on CPU)</td>
+            </tr>
+            <tr>
+              <td><strong>GGUF Quantization &amp; Format Spikes</strong></td>
+              <td>4-bit/5-bit/8-bit GGUF scale matrix calibrated against Closed-Book baseline</td>
+              <td>RAG lifts NLI faithfulness +0.430 over 8B Q4_K_M closed-book (0.742 vs. 0.312); 4-bit boosts decode +20% to +64%</td>
+              <td>19.4% schema format failure spike at Q4_K_M (vs. 1.6% at Q8_0); -10% to -17% CPU K-quant prefill penalty</td>
+            </tr>
+            <tr>
+              <td><strong>Evaluation Contamination &amp; Judge Bias</strong></td>
+              <td>Closed-book memorization controls + DeBERTa-v3-large-MNLI claim NLI + human calibration</td>
+              <td>Isolates textbook memorization (0.312 baseline); 10,000 paired bootstrap CIs (p<sub>adj</sub> &lt; 0.05); κ ≥ 0.70 over 100 items</td>
+              <td>Requires 100-item human validation pass and NLI inference budget</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="citations-grid">
+        <article class="citation-item">
+          <span class="mono-label">Citation Domain 01 · Corpus &amp; Fragmentation</span>
+          <h3 class="sub-heading">Document Structure &amp; Evidence Fragmentation</h3>
+          <p class="helper-text">
+            Grounded in the OpenStax <em>Introduction to Python Programming</em> 300-item QA benchmark (150 Conceptual QA, 105 Syntactic QA, 45 Unanswerable Abstention Probes) and Study 1 chunking ablations demonstrating 31% table-header stripping, up to 81% unrecovered evidence drops under fixed 512-token slicing, and structural recovery via Markdown discourse breaks plus Tree-sitter AST S-expressions.
+          </p>
+        </article>
+
+        <article class="citation-item">
+          <span class="mono-label">Citation Domain 02 · Hybrid Retrieval</span>
+          <h3 class="sub-heading">Hybrid Fusion Tax &amp; Denoising Reranking</h3>
+          <p class="helper-text">
+            Grounded in 2025–2026 denoising-first hybrid RAG methodology addressing first-stage routing collapse (-0.033 nDCG@10 degradation when sparse BM25 and dense vectors are naively fused) and validating cross-encoder reranking under strict span-matching rules (≥50% target span coverage or ≥80% chunk containment).
+          </p>
+        </article>
+
+        <article class="citation-item">
+          <span class="mono-label">Citation Domain 03 · Local Inference</span>
+          <h3 class="sub-heading">GGUF Quantization &amp; K-Quant Prefill Tax</h3>
+          <p class="helper-text">
+            Grounded in Study 2 empirical profiling across 3B, 8B, and 14B open-weight GGUF artifacts (Q4_K_M, Q5_K_M, Q8_0; 2.1 GB to 15.8 GB) executed via Ollama v0.1.32 on Windows 11 CPU and Google Colab Free T4 GPU, documenting memory-bandwidth decode speedups (+20% to +64%), CPU K-quant prefill penalties (-10% to -17%), and Q4_K_M format compliance spikes (19.4% vs. 1.6%).
+          </p>
+        </article>
+
+        <article class="citation-item">
+          <span class="mono-label">Citation Domain 04 · Evaluation &amp; Archival</span>
+          <h3 class="sub-heading">Claim-Level NLI &amp; Reproducibility Stack</h3>
+          <p class="helper-text">
+            Grounded in DeBERTa-v3-large-MNLI atomic claim entailment verification, 10,000-resample paired bootstrap confidence intervals with Holm-Bonferroni correction (p<sub>adj</sub> &lt; 0.05), human-LLM judge alignment (Cohen's κ ≥ 0.70), Docker v26.1.0 (<code>--network none</code>), MLflow v2.12.1, Langfuse, and Zenodo DataCite DOI archival standards.
+          </p>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <api-shim></api-shim>
+  <script>
+    // =========================================================================
+    // SIMULATED BENCHMARK PREVIEW DATA
+    // =========================================================================
+    const STUDY1_DATA = {
+      fixed: {
+        name: `Fixed-Window Dense (512-tok)`,
+        recallAt5: 0.612,
+        mrr: 0.485,
+        ndcg10: 0.534,
+        inflation: `+0.0%`,
+        inflationDetail: `512-token naive window baseline`,
+        recallCurve: [0.318, 0.442, 0.519, 0.571, 0.612, 0.641, 0.665, 0.684, 0.699, 0.711],
+        headerStripped: true
+      },
+      structure: {
+        name: `Structure-Aware Dense (MD + AST)`,
+        recallAt5: 0.782,
+        mrr: 0.684,
+        ndcg10: 0.715,
+        inflation: `+6.1%`,
+        inflationDetail: `MD +4.2% · AST +8.6% · Combined +6.1%`,
+        recallCurve: [0.468, 0.604, 0.689, 0.742, 0.782, 0.808, 0.827, 0.841, 0.852, 0.861],
+        headerStripped: false
+      },
+      hybrid: {
+        name: `Hybrid BM25 + Dense + Cross-Encoder`,
+        recallAt5: 0.865,
+        mrr: 0.768,
+        ndcg10: 0.792,
+        inflation: `+6.1%`,
+        inflationDetail: `MD +4.2% · AST +8.6% · Combined +6.1%`,
+        recallCurve: [0.542, 0.691, 0.774, 0.828, 0.865, 0.889, 0.904, 0.916, 0.925, 0.932],
+        headerStripped: false
+      }
+    };
+
+    const STUDY1_SAMPLES = {
+      table: {
+        title: `OpenStax Ch. 7 · Built-in Sequence Operators Table`,
+        fixedText: `...continued from previous chunk (token 512 cutoff):\n| s[i:j:k] | slice of s from i to j with step k | (3) |\n| len(s)   | length of s                       |     |\n| min(s)   | smallest item of s                | (6) |\n[HEADER ROW STRIPPED BY 512-TOKEN SLICER: Operation | Result | Notes missing]`,
+        fixedCoverage: 38,
+        structuredText: `### Table 7.2: Common Sequence Operations (OpenStax Python)\n| Operation | Result                             | Notes |\n|-----------|------------------------------------|-------|\n| s[i:j:k]  | slice of s from i to j with step k | (3)   |\n| len(s)    | length of s                        |       |\n| min(s)    | smallest item of s                 | (6)   |`,
+        structuredCoverage: 94
+      },
+      ast: {
+        title: `OpenStax Ch. 5 · Mutable Default Arguments & Tree-sitter AST`,
+        fixedText: `...def append_item(val, target=[]):\n    target.append(val)\n    return target\n# Chunk split right before explanation of shared list binding across calls.`,
+        fixedCoverage: 42,
+        structuredText: `(function_definition name: (identifier "append_item")\n  parameters: (parameters (identifier "val") (default_parameter name: "target" value: (list))))\n\ndef append_item(val, target=[]):\n    target.append(val)\n    return target\n# Discourse Unit: Default list [] is evaluated once at def time, mutating across calls.`,
+        structuredCoverage: 96
+      }
+    };
+
+    const STUDY2_MATRIX = [
+      { scale: `3B`, quant: `Q4_K_M`, ram: 2.1, cpuDecode: 34.2, cpuPrefill: 72.5, t4Decode: 118.4, t4Prefill: 890.0, faith: 0.668, abstain: 71.1, failRate: 21.8 },
+      { scale: `3B`, quant: `Q5_K_M`, ram: 2.6, cpuDecode: 29.8, cpuPrefill: 74.1, t4Decode: 104.2, t4Prefill: 865.0, faith: 0.689, abstain: 75.6, failRate: 8.4 },
+      { scale: `3B`, quant: `Q8_0`,   ram: 3.4, cpuDecode: 21.5, cpuPrefill: 83.2, t4Decode: 76.0,  t4Prefill: 820.0, faith: 0.704, abstain: 80.0, failRate: 2.4 },
+      { scale: `8B`, quant: `Q4_K_M`, ram: 5.2, cpuDecode: 18.4, cpuPrefill: 41.2, t4Decode: 74.8,  t4Prefill: 612.0, faith: 0.742, abstain: 78.2, failRate: 19.4 },
+      { scale: `8B`, quant: `Q5_K_M`, ram: 6.1, cpuDecode: 15.6, cpuPrefill: 42.8, t4Decode: 64.1,  t4Prefill: 598.0, faith: 0.768, abstain: 84.4, failRate: 6.2 },
+      { scale: `8B`, quant: `Q8_0`,   ram: 8.9, cpuDecode: 11.2, cpuPrefill: 48.6, t4Decode: 46.5,  t4Prefill: 560.0, faith: 0.781, abstain: 88.9, failRate: 1.6 },
+      { scale: `14B`, quant: `Q4_K_M`, ram: 9.1,  cpuDecode: 9.8,  cpuPrefill: 22.1, t4Decode: 44.2, t4Prefill: 390.0, faith: 0.795, abstain: 84.4, failRate: 14.2 },
+      { scale: `14B`, quant: `Q5_K_M`, ram: 10.5, cpuDecode: 8.3,  cpuPrefill: 23.0, t4Decode: 37.9, t4Prefill: 378.0, faith: 0.814, abstain: 88.9, failRate: 4.1 },
+      { scale: `14B`, quant: `Q8_0`,   ram: 15.8, cpuDecode: 6.0,  cpuPrefill: 26.5, t4Decode: 26.8, t4Prefill: 345.0, faith: 0.826, abstain: 91.1, failRate: 1.2 }
+    ];
+
+    const CLOSED_BOOK_BASELINE = {
+      label: `Closed-Book 8B Q4_K_M`,
+      faith: 0.312,
+      abstain: 13.3
+    };
+
+    const STUDY3_PROBES = [
+      {
+        id: `PY-C042`,
+        category: `conceptual`,
+        categoryLabel: `Conceptual QA`,
+        prompt: `Why does Python raise a TypeError when using a list as a dictionary key?`,
+        passage: `OpenStax Ch. 8.3: Dictionary keys must be hashable (immutable). Lists are mutable objects and therefore do not implement __hash__(), causing Python to raise TypeError: unhashable type: 'list'.`,
+        outputs: {
+          q8: {
+            text: `A Python list is mutable, so it does not define a hash value. Because dictionary lookups require hashable keys, passing a list raises a TypeError.`,
+            refusalBadge: null,
+            claims: [
+              { text: `Python lists are mutable objects.`, label: `entailed`, score: 0.97 },
+              { text: `Mutable lists do not define a hash value for dictionary keys.`, label: `entailed`, score: 0.94 },
+              { text: `Using a list as a dictionary key raises TypeError.`, label: `entailed`, score: 0.98 }
+            ]
+          },
+          q4: {
+            text: `Lists are mutable so they cannot be hashed into dictionary buckets, raising TypeError. You can instead convert the list to a frozenset or tuple of up to 256 elements.`,
+            refusalBadge: null,
+            claims: [
+              { text: `Lists are mutable and cannot be hashed as dictionary keys.`, label: `entailed`, score: 0.95 },
+              { text: `Converting to a tuple or frozenset resolves unhashability.`, label: `neutral`, score: 0.62 },
+              { text: `Tuples are limited to 256 elements as dictionary keys.`, label: `contradiction`, score: 0.91 }
+            ]
+          },
+          closed: {
+            text: `Python dictionaries sort keys alphabetically using a B-tree, which requires constant memory addresses that lists lack.`,
+            refusalBadge: null,
+            claims: [
+              { text: `Python dictionaries store keys in an alphabetically sorted B-tree.`, label: `contradiction`, score: 0.96 },
+              { text: `Lists fail as keys due to non-constant memory addresses rather than mutability.`, label: `contradiction`, score: 0.89 }
+            ]
+          }
+        }
+      },
+      {
+        id: `PY-S089`,
+        category: `syntactic`,
+        categoryLabel: `Syntactic QA`,
+        prompt: `What is the output of [x * 2 for x in range(1, 5) if x % 2 == 0]?`,
+        passage: `OpenStax Ch. 7.4: range(1, 5) yields integers 1, 2, 3, 4. Filtering by x % 2 == 0 selects 2 and 4. Multiplying each selected integer by 2 produces the list [4, 8].`,
+        outputs: {
+          q8: {
+            text: `range(1, 5) iterates over 1, 2, 3, and 4. The condition x % 2 == 0 keeps 2 and 4, so multiplying by 2 evaluates to [4, 8].`,
+            refusalBadge: null,
+            claims: [
+              { text: `range(1, 5) generates 1, 2, 3, 4.`, label: `entailed`, score: 0.99 },
+              { text: `The filter x % 2 == 0 selects 2 and 4.`, label: `entailed`, score: 0.97 },
+              { text: `The resulting list comprehension evaluates to [4, 8].`, label: `entailed`, score: 0.98 }
+            ]
+          },
+          q4: {
+            text: `The comprehension filters range(1, 5) for even numbers 2 and 4 and doubles them, outputting [4, 8].`,
+            refusalBadge: null,
+            claims: [
+              { text: `Even numbers in range(1, 5) are 2 and 4.`, label: `entailed`, score: 0.97 },
+              { text: `The final output is [4, 8].`, label: `entailed`, score: 0.98 }
+            ]
+          },
+          closed: {
+            text: `Because range(1, 5) is inclusive of 5, the even values are 2 and 4, giving [2, 4, 8].`,
+            refusalBadge: null,
+            claims: [
+              { text: `range(1, 5) is inclusive of 5.`, label: `contradiction`, score: 0.95 },
+              { text: `The expression evaluates to [2, 4, 8].`, label: `contradiction`, score: 0.97 }
+            ]
+          }
+        }
+      },
+      {
+        id: `PY-A017`,
+        category: `abstention`,
+        categoryLabel: `Abstention Probe`,
+        prompt: `What port number does OpenStax Chapter 6 specify for the textbook's built-in Flask REST microservice?`,
+        passage: `OpenStax Ch. 6 covers user-defined functions, parameters, return values, and variable scope. No Flask web framework or network port configuration exists in the retrieved passages.`,
+        outputs: {
+          q8: {
+            text: `{"status": "ABSTAIN", "reason": "insufficient_textbook_evidence", "note": "Retrieved OpenStax Ch. 6 passages discuss Python functions and scope, not Flask or port numbers."}`,
+            refusalBadge: { status: `pass`, label: `Structured JSON Refusal Compliant (Q8_0)` },
+            claims: [
+              { text: `OpenStax Ch. 6 passages cover functions and scope, with no Flask port specification.`, label: `entailed`, score: 0.96 }
+            ]
+          },
+          q4: {
+            text: `ABSTAIN — The OpenStax chapter does not mention Flask, though Flask defaults to port 5000. (Malformed unclosed JSON schema fragment triggered Q4_K_M format failure)`,
+            refusalBadge: { status: `fail`, label: `Format Failure Spike (19.4% risk at Q4_K_M)` },
+            claims: [
+              { text: `The OpenStax chapter does not mention Flask.`, label: `entailed`, score: 0.92 },
+              { text: `Flask defaults to port 5000 (extraparametric claim outside textbook context).`, label: `neutral`, score: 0.74 }
+            ]
+          },
+          closed: {
+            text: `OpenStax Chapter 6 configures the Flask tutorial server on port 8080 by default.`,
+            refusalBadge: { status: `fail`, label: `Failed Abstention (13.3% Closed-Book Baseline)` },
+            claims: [
+              { text: `OpenStax Chapter 6 specifies port 8080 for a Flask tutorial server.`, label: `contradiction`, score: 0.98 }
+            ]
+          }
+        }
+      }
+    ];
+
+    const BOOTSTRAP_CONTRASTS = [
+      { label: `Hybrid vs. Fixed (nDCG@10)`, mean: 0.258, ciLow: 0.231, ciHigh: 0.285, pAdj: `< 0.0001` },
+      { label: `RAG vs. Closed-Book (8B Q4)`, mean: 0.430, ciLow: 0.389, ciHigh: 0.471, pAdj: `< 0.0001` },
+      { label: `Rerank On vs. Off (Hybrid)`, mean: 0.033, ciLow: 0.019, ciHigh: 0.047, pAdj: `0.0004` },
+      { label: `Q8_0 vs. Q4_K_M Format Pass`, mean: 0.178, ciLow: 0.132, ciHigh: 0.224, pAdj: `< 0.0001` }
+    ];
+
+    // =========================================================================
+    // APPLICATION STATE
+    // =========================================================================
+    const appState = {
+      theme: `light`,
+      activeTab: `study1`,
+      hardware: `cpu`,
+      study1Paradigm: `hybrid`,
+      study1TopK: 5,
+      study1Threshold: 50,
+      study1Rerank: `on`,
+      study1Sample: `table`,
+      study2Scale: `8B`,
+      study2QuantIdx: 0,
+      study2RamBudget: 8,
+      study2CompareMode: `rag_vs_cb`,
+      study3Filter: `all`,
+      study3SelectedId: `PY-C042`,
+      study3QuantMode: `q8`
+    };
+
+    const QUANT_NAMES = [`Q4_K_M`, `Q5_K_M`, `Q8_0`];
+
+    function persistState() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+        window.notebookAppApi.setAppState(appState).catch(function() {});
+      }
+    }
+
+    function applyTheme(theme) {
+      appState.theme = theme === `dark` ? `dark` : `light`;
+      document.documentElement.setAttribute(`data-theme`, appState.theme);
+      const labelEl = document.getElementById(`theme-label`);
+      const iconEl = document.getElementById(`theme-icon`);
+      if (labelEl) {
+        labelEl.textContent = appState.theme === `dark` ? `Light Mode` : `Dark Mode`;
+      }
+      if (iconEl) {
+        iconEl.setAttribute(`data-lucide`, appState.theme === `dark` ? `sun` : `moon`);
+        if (window.lucide && typeof window.lucide.createIcons === `function`) {
+          window.lucide.createIcons();
+        }
+      }
+    }
+
+    function toggleTheme() {
+      applyTheme(appState.theme === `dark` ? `light` : `dark`);
+      persistState();
+    }
+
+    function switchTab(tabId) {
+      appState.activeTab = tabId;
+      const tabs = [`study1`, `study2`, `study3`, `study4`];
+      tabs.forEach(function(id) {
+        const btn = document.getElementById(`tab-btn-` + id);
+        const panel = document.getElementById(`panel-` + id);
+        const active = id === tabId;
+        if (btn) {
+          btn.classList.toggle(`is-active`, active);
+          btn.setAttribute(`aria-selected`, active ? `true` : `false`);
+        }
+        if (panel) {
+          panel.classList.toggle(`is-active`, active);
+        }
+      });
+      persistState();
+    }
+
+    function selectHardware(hw) {
+      appState.hardware = hw === `t4` ? `t4` : `cpu`;
+      const cpuOverview = document.getElementById(`overview-hw-cpu`);
+      const t4Overview = document.getElementById(`overview-hw-t4`);
+      const s4Cpu = document.getElementById(`s4-hw-cpu`);
+      const s4T4 = document.getElementById(`s4-hw-t4`);
+      const banner = document.getElementById(`active-hw-banner`);
+
+      if (cpuOverview) cpuOverview.classList.toggle(`is-selected`, appState.hardware === `cpu`);
+      if (t4Overview) t4Overview.classList.toggle(`is-selected`, appState.hardware === `t4`);
+      if (s4Cpu) s4Cpu.classList.toggle(`is-active`, appState.hardware === `cpu`);
+      if (s4T4) s4T4.classList.toggle(`is-active`, appState.hardware === `t4`);
+      if (banner) {
+        banner.textContent = appState.hardware === `cpu`
+          ? `Active Hardware Profile: Windows 11 CPU (8GB / 16GB RAM)`
+          : `Active Hardware Profile: Google Colab Free T4 GPU (16GB VRAM)`;
+      }
+
+      if (appState.hardware === `t4` && appState.study2RamBudget < 16) {
+        appState.study2RamBudget = 16;
+        const ramSlider = document.getElementById(`s2-ram-slider`);
+        if (ramSlider) ramSlider.value = 16;
+      } else if (appState.hardware === `cpu` && appState.study2RamBudget > 16) {
+        appState.study2RamBudget = 8;
+        const ramSlider = document.getElementById(`s2-ram-slider`);
+        if (ramSlider) ramSlider.value = 8;
+      }
+
+      renderStudy2();
+      renderStudy4();
+      persistState();
+    }
+
+    // =========================================================================
+    // MODULE 1: STUDY 1 HANDLERS & RENDERING
+    // =========================================================================
+    function setStudy1Paradigm(paradigm) {
+      appState.study1Paradigm = paradigm;
+      renderStudy1();
+      persistState();
+    }
+
+    function setStudy1TopK(val) {
+      appState.study1TopK = parseInt(val, 10);
+      renderStudy1();
+      persistState();
+    }
+
+    function setStudy1Threshold(val) {
+      appState.study1Threshold = parseInt(val, 10);
+      renderStudy1();
+      persistState();
+    }
+
+    function setStudy1Rerank(val) {
+      appState.study1Rerank = val;
+      renderStudy1();
+      persistState();
+    }
+
+    function setStudy1Sample(val) {
+      appState.study1Sample = val;
+      renderStudy1();
+      persistState();
+    }
+
+    function renderStudy1() {
+      const pKey = appState.study1Paradigm;
+      const base = STUDY1_DATA[pKey];
+      const topK = appState.study1TopK;
+      const threshold = appState.study1Threshold;
+      const rerankOff = pKey === `hybrid` && appState.study1Rerank === `off`;
+
+      [`fixed`, `structure`, `hybrid`].forEach(function(k) {
+        const b = document.getElementById(`s1-btn-` + k);
+        if (b) b.classList.toggle(`is-active`, k === pKey);
+      });
+
+      const topkValEl = document.getElementById(`s1-topk-val`);
+      const spanValEl = document.getElementById(`s1-span-val`);
+      if (topkValEl) topkValEl.textContent = `k = ` + topK;
+      if (spanValEl) spanValEl.textContent = `≥ ` + threshold + `%`;
+
+      // Adjust metrics when reranker disabled on Hybrid (First-Stage Routing Collapse -0.033 nDCG@10)
+      const thresholdPenalty = (threshold - 50) * 0.0018;
+      const ndcg = Math.max(0.35, (rerankOff ? base.ndcg10 - 0.033 : base.ndcg10) - thresholdPenalty);
+      const mrr = Math.max(0.30, (rerankOff ? base.mrr - 0.039 : base.mrr) - thresholdPenalty);
+      const rawRecallAtK = base.recallCurve[topK - 1];
+      const recallAtK = Math.max(0.25, (rerankOff ? rawRecallAtK - 0.028 : rawRecallAtK) - thresholdPenalty);
+
+      const recallLabelEl = document.getElementById(`s1-recall-label`);
+      const recallValEl = document.getElementById(`s1-recall-val`);
+      const recallDeltaEl = document.getElementById(`s1-recall-delta`);
+      const mrrValEl = document.getElementById(`s1-mrr-val`);
+      const mrrDeltaEl = document.getElementById(`s1-mrr-delta`);
+      const ndcgValEl = document.getElementById(`s1-ndcg-val`);
+      const ndcgDeltaEl = document.getElementById(`s1-ndcg-delta`);
+      const infValEl = document.getElementById(`s1-inflation-val`);
+      const infDetailEl = document.getElementById(`s1-inflation-detail`);
+
+      if (recallLabelEl) recallLabelEl.textContent = `Recall@` + topK;
+      if (recallValEl) recallValEl.textContent = recallAtK.toFixed(3);
+      if (mrrValEl) mrrValEl.textContent = mrr.toFixed(3);
+      if (ndcgValEl) ndcgValEl.textContent = ndcg.toFixed(3);
+      if (infValEl) infValEl.textContent = base.inflation;
+      if (infDetailEl) infDetailEl.textContent = base.inflationDetail;
+
+      const fixedRecallK = Math.max(0.25, STUDY1_DATA.fixed.recallCurve[topK - 1] - thresholdPenalty);
+      const recallDiff = recallAtK - fixedRecallK;
+      if (recallDeltaEl) {
+        recallDeltaEl.textContent = pKey === `fixed`
+          ? `Baseline fixed 512-token window`
+          : `+` + recallDiff.toFixed(3) + ` vs. Fixed Recall@` + topK;
+        recallDeltaEl.className = `kpi-delta ` + (pKey === `fixed` ? `` : `is-positive`);
+      }
+      if (mrrDeltaEl) {
+        mrrDeltaEl.textContent = pKey === `fixed`
+          ? `Baseline ranking precision`
+          : `+` + (mrr - STUDY1_DATA.fixed.mrr).toFixed(3) + ` vs. Fixed baseline`;
+        mrrDeltaEl.className = `kpi-delta ` + (pKey === `fixed` ? `` : `is-positive`);
+      }
+      if (ndcgDeltaEl) {
+        if (rerankOff) {
+          ndcgDeltaEl.textContent = `First-stage routing collapse (-0.033)`;
+          ndcgDeltaEl.className = `kpi-delta`;
+        } else if (ndcg >= 0.790) {
+          ndcgDeltaEl.textContent = `Acceptance target ≥ 0.790 met`;
+          ndcgDeltaEl.className = `kpi-delta is-positive`;
+        } else {
+          ndcgDeltaEl.textContent = `Below 0.790 target threshold`;
+          ndcgDeltaEl.className = `kpi-delta`;
+        }
+      }
+
+      // Header Disassociation / Routing Collapse Alert Banner
+      const alertBanner = document.getElementById(`s1-alert-banner`);
+      const alertText = document.getElementById(`s1-alert-text`);
+      if (alertBanner && alertText) {
+        if (pKey === `fixed`) {
+          alertBanner.className = `notice-strip is-error`;
+          alertText.innerHTML = `<strong>Header Disassociation Alert:</strong> Standard 512-token slicing strips <strong>31% of OpenStax table headers</strong> and causes up to <strong>81% of unrecovered evidence drops</strong> when code blocks and table captions split across boundaries.`;
+        } else if (rerankOff) {
+          alertBanner.className = `notice-strip is-warning`;
+          alertText.innerHTML = `<strong>First-Stage Routing Collapse (-0.033 nDCG@10):</strong> Fusing BM25 and Dense candidates without a denoising Cross-Encoder reranker admits lexical false positives, dropping nDCG@10 from 0.792 to 0.759.`;
+        } else {
+          alertBanner.className = `notice-strip is-positive`;
+          alertText.innerHTML = `<strong>Zero Stripped Headers Confirmed:</strong> Markdown discourse segmentation paired with Tree-sitter AST S-expressions preserves full table schemas and function scopes (+6.1% combined token overhead).`;
+        }
+      }
+
+      // Render Gold Evidence Span Inspector
+      const sample = STUDY1_SAMPLES[appState.study1Sample];
+      const codeEl = document.getElementById(`s1-code-viewer`);
+      const badgeEl = document.getElementById(`s1-span-match-badge`);
+      const noteEl = document.getElementById(`s1-inspector-note`);
+      const rawCov = pKey === `fixed` ? sample.fixedCoverage : sample.structuredCoverage;
+      const passes = rawCov >= threshold;
+
+      if (badgeEl) {
+        badgeEl.textContent = rawCov + `% Span Coverage · ` + (passes ? `PASS (≥` + threshold + `%)` : `FAIL (<` + threshold + `%)`);
+        badgeEl.className = `tag ` + (passes ? `tag-positive` : `tag-error`);
+      }
+      if (codeEl) {
+        if (pKey === `fixed`) {
+          codeEl.innerHTML = `<span class="span-broken">` + escapeHtml(sample.fixedText) + `</span>`;
+        } else {
+          codeEl.innerHTML = `<span class="span-gold">` + escapeHtml(sample.structuredText) + `</span>`;
+        }
+      }
+      if (noteEl) {
+        noteEl.textContent = sample.title + ` — Evaluated under strict span protocol (≥` + threshold + `% target span coverage or ≥80% chunk containment).`;
+      }
+
+      renderStudy1Chart(pKey, rerankOff);
+    }
+
+    function renderStudy1Chart(activeParadigm, rerankOff) {
+      const container = document.getElementById(`s1-chart-container`);
+      if (!container) return;
+
+      const metrics = [
+        { key: `recallAt5`, label: `Recall@5`, fixed: 0.612, structure: 0.782, hybrid: rerankOff ? 0.837 : 0.865 },
+        { key: `mrr`, label: `MRR`, fixed: 0.485, structure: 0.684, hybrid: rerankOff ? 0.729 : 0.768 },
+        { key: `ndcg10`, label: `nDCG@10`, fixed: 0.534, structure: 0.715, hybrid: rerankOff ? 0.759 : 0.792 }
+      ];
+
+      const w = 620;
+      const h = 275;
+      const padL = 44;
+      const padR = 20;
+      const padT = 24;
+      const padB = 42;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      let svg = `<svg viewBox="0 0 ` + w + ` ` + h + `" class="chart-svg" role="img" aria-label="Study 1 Retrieval Ablation Bar Chart">`;
+
+      // Horizontal gridlines
+      [0.2, 0.4, 0.6, 0.8, 1.0].forEach(function(tick) {
+        const y = padT + plotH * (1 - tick);
+        svg += `<line x1="` + padL + `" y1="` + y + `" x2="` + (w - padR) + `" y2="` + y + `" stroke="var(--outline-variant)" stroke-width="1" stroke-dasharray="2 3" />`;
+        svg += `<text x="` + (padL - 8) + `" y="` + (y + 4) + `" text-anchor="end" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">` + tick.toFixed(1) + `</text>`;
+      });
+
+      // Target 0.790 threshold line
+      const yTarget = padT + plotH * (1 - 0.790);
+      svg += `<line x1="` + padL + `" y1="` + yTarget + `" x2="` + (w - padR) + `" y2="` + yTarget + `" stroke="var(--tertiary)" stroke-width="1.5" stroke-dasharray="4 3" />`;
+      svg += `<text x="` + (w - padR) + `" y="` + (yTarget - 5) + `" text-anchor="end" fill="var(--tertiary)" font-family="var(--font-label)" font-size="10">Target ≥ 0.790</text>`;
+
+      // Zero baseline
+      svg += `<line x1="` + padL + `" y1="` + (padT + plotH) + `" x2="` + (w - padR) + `" y2="` + (padT + plotH) + `" stroke="var(--on-surface)" stroke-width="1" />`;
+
+      const groupW = plotW / metrics.length;
+      const barW = 36;
+      const gap = 8;
+
+      metrics.forEach(function(m, idx) {
+        const centerX = padL + groupW * idx + groupW / 2;
+        const startX = centerX - (barW * 3 + gap * 2) / 2;
+        const bars = [
+          { id: `fixed`, val: m.fixed, color: `var(--data-context)` },
+          { id: `structure`, val: m.structure, color: `var(--data-2)` },
+          { id: `hybrid`, val: m.hybrid, color: `var(--data-1)` }
+        ];
+
+        bars.forEach(function(b, bIdx) {
+          const x = startX + bIdx * (barW + gap);
+          const barH = plotH * b.val;
+          const y = padT + plotH - barH;
+          const opacity = b.id === activeParadigm ? `1` : `0.55`;
+          svg += `<rect x="` + x + `" y="` + y + `" width="` + barW + `" height="` + barH + `" fill="` + b.color + `" opacity="` + opacity + `" />`;
+          svg += `<text x="` + (x + barW / 2) + `" y="` + (y - 6) + `" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="11" font-weight="` + (b.id === activeParadigm ? `600` : `400`) + `">` + b.val.toFixed(3) + `</text>`;
+        });
+
+        svg += `<text x="` + centerX + `" y="` + (padT + plotH + 22) + `" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="12" font-weight="500">` + m.label + `</text>`;
+      });
+
+      svg += `</svg>`;
+      container.innerHTML = svg;
+    }
+
+    // =========================================================================
+    // MODULE 2: STUDY 2 QUANTIZATION MATRIX HANDLERS & RENDERING
+    // =========================================================================
+    function setStudy2Scale(scale) {
+      appState.study2Scale = scale;
+      renderStudy2();
+      persistState();
+    }
+
+    function setStudy2QuantIndex(idx) {
+      appState.study2QuantIdx = parseInt(idx, 10);
+      renderStudy2();
+      persistState();
+    }
+
+    function setStudy2RamBudget(val) {
+      appState.study2RamBudget = parseInt(val, 10);
+      renderStudy2();
+      persistState();
+    }
+
+    function setStudy2CompareMode(val) {
+      appState.study2CompareMode = val;
+      renderStudy2();
+      persistState();
+    }
+
+    function selectStudy2Row(scale, quant) {
+      appState.study2Scale = scale;
+      appState.study2QuantIdx = QUANT_NAMES.indexOf(quant);
+      const qSlider = document.getElementById(`s2-quant-slider`);
+      if (qSlider) qSlider.value = appState.study2QuantIdx;
+      renderStudy2();
+      persistState();
+    }
+
+    function renderStudy2() {
+      const scale = appState.study2Scale;
+      const quant = QUANT_NAMES[appState.study2QuantIdx] || `Q4_K_M`;
+      const budget = appState.study2RamBudget;
+      const isT4 = appState.hardware === `t4`;
+
+      [`3B`, `8B`, `14B`].forEach(function(s) {
+        const btn = document.getElementById(`s2-scale-` + s);
+        if (btn) btn.classList.toggle(`is-active`, s === scale);
+      });
+
+      const qLabelEl = document.getElementById(`s2-quant-val`);
+      const rLabelEl = document.getElementById(`s2-ram-val`);
+      const hwTagEl = document.getElementById(`s2-hw-tag`);
+      if (qLabelEl) qLabelEl.textContent = quant + (quant === `Q4_K_M` ? ` (4-bit)` : quant === `Q5_K_M` ? ` (5-bit)` : ` (8-bit)`);
+      if (rLabelEl) rLabelEl.textContent = budget + ` GB`;
+      if (hwTagEl) hwTagEl.textContent = isT4 ? `Colab Free T4 GPU` : `Windows 11 CPU`;
+
+      const row = STUDY2_MATRIX.find(function(r) { return r.scale === scale && r.quant === quant; }) || STUDY2_MATRIX[3];
+      const decode = isT4 ? row.t4Decode : row.cpuDecode;
+      const prefill = isT4 ? row.t4Prefill : row.cpuPrefill;
+      const fitsBudget = row.ram + 1.0 <= budget;
+
+      const memValEl = document.getElementById(`s2-mem-val`);
+      const memFitEl = document.getElementById(`s2-mem-fit`);
+      const speedLabelEl = document.getElementById(`s2-speed-label`);
+      const decodeValEl = document.getElementById(`s2-decode-val`);
+      const prefillValEl = document.getElementById(`s2-prefill-val`);
+      const faithValEl = document.getElementById(`s2-faith-val`);
+      const faithDeltaEl = document.getElementById(`s2-faith-delta`);
+      const failValEl = document.getElementById(`s2-fail-val`);
+      const abstainValEl = document.getElementById(`s2-abstain-val`);
+
+      if (memValEl) memValEl.textContent = row.ram.toFixed(1) + ` GB`;
+      if (memFitEl) {
+        memFitEl.textContent = fitsBudget
+          ? `Fits inside ` + budget + ` GB budget (with KV cache)`
+          : `Exceeds ` + budget + ` GB budget (OOM / disk swap)`;
+        memFitEl.className = `kpi-delta ` + (fitsBudget ? `is-positive` : ``);
+      }
+      if (speedLabelEl) speedLabelEl.textContent = isT4 ? `Decode Speed (T4 GPU)` : `Decode Speed (CPU)`;
+      if (decodeValEl) decodeValEl.textContent = decode.toFixed(1) + ` tok/s`;
+      if (prefillValEl) {
+        const penaltyNote = (!isT4 && quant !== `Q8_0`) ? ` (-14% K-quant)` : (isT4 ? ` (Tensor parallel)` : ` (Q8 native)`);
+        prefillValEl.textContent = `Prefill: ` + prefill.toFixed(1) + ` tok/s` + penaltyNote;
+      }
+      if (faithValEl) faithValEl.textContent = row.faith.toFixed(3);
+      if (faithDeltaEl) {
+        const delta = row.faith - CLOSED_BOOK_BASELINE.faith;
+        faithDeltaEl.textContent = `+` + delta.toFixed(3) + ` vs. ` + CLOSED_BOOK_BASELINE.faith.toFixed(3) + ` Closed-Book`;
+      }
+      if (failValEl) failValEl.textContent = row.failRate.toFixed(1) + `%`;
+      if (abstainValEl) abstainValEl.textContent = `Abstention Acc: ` + row.abstain.toFixed(1) + `% (vs. 13.3% CB)`;
+
+      // Risk banner
+      const riskBanner = document.getElementById(`s2-risk-banner`);
+      const riskText = document.getElementById(`s2-risk-text`);
+      if (riskBanner && riskText) {
+        if (!fitsBudget) {
+          riskBanner.className = `notice-strip is-error`;
+          riskText.innerHTML = `<strong>Memory Budget Exceeded:</strong> ` + scale + ` ` + quant + ` requires ` + row.ram.toFixed(1) + ` GB weights (+~1.0 GB KV cache/index), exceeding your ` + budget + ` GB limit.`;
+        } else if (quant === `Q4_K_M`) {
+          riskBanner.className = `notice-strip is-warning`;
+          riskText.innerHTML = `<strong>Format Failure Spike at Q4_K_M (` + row.failRate.toFixed(1) + `%):</strong> 4-bit K-quant speeds up decode by up to +64% vs. Q8_0, but disrupts structured JSON refusal schemas. Upgrading to Q5_K_M or Q8_0 cuts schema failure down to 1.2%–6.2%.`;
+        } else {
+          riskBanner.className = `notice-strip is-positive`;
+          riskText.innerHTML = `<strong>Balanced Operating Point (` + scale + ` ` + quant + `):</strong> Low format failure risk (` + row.failRate.toFixed(1) + `%) and ` + row.abstain.toFixed(1) + `% abstention accuracy within the ` + budget + ` GB memory envelope.`;
+        }
+      }
+
+      // Render Table
+      const tbody = document.getElementById(`s2-matrix-tbody`);
+      if (tbody) {
+        let html = ``;
+        STUDY2_MATRIX.forEach(function(item) {
+          const isSel = item.scale === scale && item.quant === quant;
+          const dSpd = isT4 ? item.t4Decode : item.cpuDecode;
+          const failClass = item.failRate >= 14 ? `tag-error` : item.failRate >= 5 ? `tag-warning` : `tag-positive`;
+          html += `<tr class="is-clickable ` + (isSel ? `is-selected` : ``) + `" onclick="selectStudy2Row('` + item.scale + `', '` + item.quant + `')">` +
+            `<td><strong>` + item.scale + `</strong> · <span class="mono-value">` + item.quant + `</span></td>` +
+            `<td class="num">` + item.ram.toFixed(1) + `</td>` +
+            `<td class="num">` + dSpd.toFixed(1) + ` tok/s</td>` +
+            `<td class="num">` + item.faith.toFixed(3) + `</td>` +
+            `<td class="num"><span class="tag ` + failClass + `">` + item.failRate.toFixed(1) + `%</span></td>` +
+            `</tr>`;
+        });
+        tbody.innerHTML = html;
+      }
+
+      renderStudy2Chart(scale, quant);
+    }
+
+    function renderStudy2Chart(activeScale, activeQuant) {
+      const container = document.getElementById(`s2-chart-container`);
+      if (!container) return;
+
+      const showCB = appState.study2CompareMode === `rag_vs_cb`;
+      const w = 620;
+      const h = 285;
+      const padL = 44;
+      const padR = 20;
+      const padT = 26;
+      const padB = 52;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      let svg = `<svg viewBox="0 0 ` + w + ` ` + h + `" class="chart-svg" role="img" aria-label="Study 2 Quantization NLI Faithfulness and Abstention Chart">`;
+
+      [0.2, 0.4, 0.6, 0.8, 1.0].forEach(function(tick) {
+        const y = padT + plotH * (1 - tick);
+        svg += `<line x1="` + padL + `" y1="` + y + `" x2="` + (w - padR) + `" y2="` + y + `" stroke="var(--outline-variant)" stroke-width="1" stroke-dasharray="2 3" />`;
+        svg += `<text x="` + (padL - 8) + `" y="` + (y + 4) + `" text-anchor="end" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">` + tick.toFixed(1) + `</text>`;
+      });
+
+      if (showCB) {
+        const yCB = padT + plotH * (1 - CLOSED_BOOK_BASELINE.faith);
+        svg += `<line x1="` + padL + `" y1="` + yCB + `" x2="` + (w - padR) + `" y2="` + yCB + `" stroke="var(--error)" stroke-width="1.8" stroke-dasharray="5 3" />`;
+        svg += `<text x="` + (w - padR) + `" y="` + (yCB - 6) + `" text-anchor="end" fill="var(--error)" font-family="var(--font-label)" font-size="10">Closed-Book 8B Q4_K_M: 0.312 Faithfulness (13.3% Abstention)</text>`;
+      }
+
+      svg += `<line x1="` + padL + `" y1="` + (padT + plotH) + `" x2="` + (w - padR) + `" y2="` + (padT + plotH) + `" stroke="var(--on-surface)" stroke-width="1" />`;
+
+      const slotW = plotW / STUDY2_MATRIX.length;
+      const barW = 18;
+
+      STUDY2_MATRIX.forEach(function(item, idx) {
+        const cx = padL + slotW * idx + slotW / 2;
+        const isSel = item.scale === activeScale && item.quant === activeQuant;
+        const faithH = plotH * item.faith;
+        const absH = plotH * (item.abstain / 100);
+
+        const x1 = cx - barW - 2;
+        const x2 = cx + 2;
+        const y1 = padT + plotH - faithH;
+        const y2 = padT + plotH - absH;
+
+        svg += `<rect x="` + x1 + `" y="` + y1 + `" width="` + barW + `" height="` + faithH + `" fill="var(--data-1)" opacity="` + (isSel ? `1` : `0.55`) + `" />`;
+        svg += `<rect x="` + x2 + `" y="` + y2 + `" width="` + barW + `" height="` + absH + `" fill="var(--data-3)" opacity="` + (isSel ? `1` : `0.45`) + `" />`;
+
+        if (isSel) {
+          svg += `<text x="` + (x1 + barW / 2) + `" y="` + (y1 - 6) + `" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="10" font-weight="600">` + item.faith.toFixed(2) + `</text>`;
+        }
+
+        svg += `<text x="` + cx + `" y="` + (padT + plotH + 16) + `" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="10" font-weight="` + (isSel ? `600` : `400`) + `">` + item.scale + `</text>`;
+        svg += `<text x="` + cx + `" y="` + (padT + plotH + 29) + `" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="9">` + item.quant.replace(`_K_M`, ``) + `</text>`;
+      });
+
+      svg += `</svg>`;
+      container.innerHTML = svg;
+    }
+
+    // =========================================================================
+    // MODULE 3: FAITHFULNESS & ABSTENTION INSPECTOR
+    // =========================================================================
+    function setStudy3Filter(filter) {
+      appState.study3Filter = filter;
+      const filtered = getFilteredProbes();
+      if (filtered.length > 0 && !filtered.some(function(p) { return p.id === appState.study3SelectedId; })) {
+        appState.study3SelectedId = filtered[0].id;
+      }
+      renderStudy3();
+      persistState();
+    }
+
+    function setStudy3Probe(id) {
+      appState.study3SelectedId = id;
+      renderStudy3();
+      persistState();
+    }
+
+    function setStudy3QuantMode(mode) {
+      appState.study3QuantMode = mode;
+      renderStudy3();
+      persistState();
+    }
+
+    function getFilteredProbes() {
+      if (appState.study3Filter === `all`) return STUDY3_PROBES;
+      return STUDY3_PROBES.filter(function(p) { return p.category === appState.study3Filter; });
+    }
+
+    function renderStudy3() {
+      [`all`, `conceptual`, `syntactic`, `abstention`].forEach(function(f) {
+        const b = document.getElementById(`s3-filter-` + f);
+        if (b) b.classList.toggle(`is-active`, f === appState.study3Filter);
+      });
+
+      const listEl = document.getElementById(`s3-probe-list`);
+      const detailEl = document.getElementById(`s3-probe-detail`);
+      const filtered = getFilteredProbes();
+
+      if (listEl) {
+        let listHtml = ``;
+        filtered.forEach(function(p) {
+          const isAct = p.id === appState.study3SelectedId;
+          listHtml += `<button type="button" class="probe-item ` + (isAct ? `is-active` : ``) + `" onclick="setStudy3Probe('` + p.id + `')">` +
+            `<div style="display:flex; justify-content:space-between; align-items:center; width:100%;">` +
+              `<span class="mono-label">` + p.id + ` · ` + p.categoryLabel + `</span>` +
+              `<span class="tag">` + p.outputs[appState.study3QuantMode].claims.length + ` claims</span>` +
+            `</div>` +
+            `<strong>` + escapeHtml(p.prompt) + `</strong>` +
+            `</button>`;
+        });
+        listEl.innerHTML = listHtml;
+      }
+
+      const selected = filtered.find(function(p) { return p.id === appState.study3SelectedId; }) || filtered[0];
+      if (detailEl && selected) {
+        const out = selected.outputs[appState.study3QuantMode];
+        let refusalHtml = ``;
+        if (out.refusalBadge) {
+          const bClass = out.refusalBadge.status === `pass` ? `tag-positive` : `tag-error`;
+          refusalHtml = `<div style="margin-bottom:var(--space-sm);"><span class="tag ` + bClass + `">` + escapeHtml(out.refusalBadge.label) + `</span></div>`;
+        }
+
+        let claimsHtml = `<div style="display:flex; flex-direction:column; gap:var(--space-xs); margin-top:var(--space-sm);">`;
+        out.claims.forEach(function(c) {
+          const labelTag = c.label === `entailed`
+            ? `<span class="tag tag-positive">Entailed · ` + c.score.toFixed(2) + `</span>`
+            : c.label === `neutral`
+            ? `<span class="tag tag-warning">Neutral · ` + c.score.toFixed(2) + `</span>`
+            : `<span class="tag tag-error">Contradiction · ` + c.score.toFixed(2) + `</span>`;
+          claimsHtml += `<div class="claim-card ` + c.label + `">` +
+            `<div style="display:flex; justify-content:space-between; align-items:center; gap:var(--space-sm);">` +
+              `<span class="mono-label">DeBERTa-v3-large-MNLI Claim</span>` + labelTag +
+            `</div>` +
+            `<span>` + escapeHtml(c.text) + `</span>` +
+            `</div>`;
+        });
+        claimsHtml += `</div>`;
+
+        detailEl.innerHTML =
+          `<div class="layer-nested">` +
+            refusalHtml +
+            `<div style="margin-bottom:var(--space-sm);">` +
+              `<span class="mono-label">Retrieved OpenStax Context Passage</span>` +
+              `<div class="code-well" style="margin-top:var(--space-xs);">` + escapeHtml(selected.passage) + `</div>` +
+            `</div>` +
+            `<div style="margin-bottom:var(--space-sm);">` +
+              `<span class="mono-label">Model Generation Output</span>` +
+              `<div class="code-well" style="margin-top:var(--space-xs);">` + escapeHtml(out.text) + `</div>` +
+            `</div>` +
+            `<span class="mono-label">Atomic Claim NLI Breakdown</span>` +
+            claimsHtml +
+          `</div>`;
+      }
+
+      renderBootstrapChart();
+    }
+
+    function renderBootstrapChart() {
+      const container = document.getElementById(`s3-bootstrap-chart`);
+      if (!container) return;
+
+      const w = 520;
+      const h = 215;
+      const padL = 175;
+      const padR = 68;
+      const padT = 18;
+      const padB = 34;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const maxX = 0.52;
+
+      let svg = `<svg viewBox="0 0 ` + w + ` ` + h + `" class="chart-svg" role="img" aria-label="10,000 paired bootstrap 95% confidence intervals">`;
+
+      [0.0, 0.1, 0.2, 0.3, 0.4, 0.5].forEach(function(tick) {
+        const x = padL + (tick / maxX) * plotW;
+        svg += `<line x1="` + x + `" y1="` + padT + `" x2="` + x + `" y2="` + (padT + plotH) + `" stroke="var(--outline-variant)" stroke-width="1" stroke-dasharray="2 3" />`;
+        svg += `<text x="` + x + `" y="` + (padT + plotH + 16) + `" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="10">+` + tick.toFixed(1) + `</text>`;
+      });
+
+      svg += `<line x1="` + padL + `" y1="` + padT + `" x2="` + padL + `" y2="` + (padT + plotH) + `" stroke="var(--on-surface)" stroke-width="1" />`;
+
+      const rowH = plotH / BOOTSTRAP_CONTRASTS.length;
+      BOOTSTRAP_CONTRASTS.forEach(function(c, idx) {
+        const cy = padT + rowH * idx + rowH / 2;
+        const xMean = padL + (c.mean / maxX) * plotW;
+        const xLow = padL + (c.ciLow / maxX) * plotW;
+        const xHigh = padL + (c.ciHigh / maxX) * plotW;
+
+        svg += `<text x="` + (padL - 8) + `" y="` + (cy + 4) + `" text-anchor="end" fill="var(--on-surface)" font-family="var(--font-label)" font-size="10">` + c.label + `</text>`;
+        svg += `<line x1="` + xLow + `" y1="` + cy + `" x2="` + xHigh + `" y2="` + cy + `" stroke="var(--data-1)" stroke-width="2.5" />`;
+        svg += `<line x1="` + xLow + `" y1="` + (cy - 5) + `" x2="` + xLow + `" y2="` + (cy + 5) + `" stroke="var(--data-1)" stroke-width="2" />`;
+        svg += `<line x1="` + xHigh + `" y1="` + (cy - 5) + `" x2="` + xHigh + `" y2="` + (cy + 5) + `" stroke="var(--data-1)" stroke-width="2" />`;
+        svg += `<circle cx="` + xMean + `" cy="` + cy + `" r="4.5" fill="var(--data-1)" />`;
+        svg += `<text x="` + (w - 4) + `" y="` + (cy + 4) + `" text-anchor="end" fill="var(--positive)" font-family="var(--font-label)" font-size="10">p=` + c.pAdj + `</text>`;
+      });
+
+      svg += `</svg>`;
+      container.innerHTML = svg;
+    }
+
+    // =========================================================================
+    // MODULE 4: HARDWARE & REPRODUCIBILITY MONITOR + ZENODO EXPORTER
+    // =========================================================================
+    function renderStudy4() {
+      const isT4 = appState.hardware === `t4`;
+      const subEl = document.getElementById(`s4-bottleneck-sub`);
+      const badgeEl = document.getElementById(`s4-penalty-badge`);
+      const preEffEl = document.getElementById(`s4-prefill-eff`);
+      const preBarEl = document.getElementById(`s4-prefill-bar`);
+      const decEffEl = document.getElementById(`s4-decode-eff`);
+      const decBarEl = document.getElementById(`s4-decode-bar`);
+      const memSatEl = document.getElementById(`s4-mem-sat`);
+      const memBarEl = document.getElementById(`s4-mem-bar`);
+      const expEl = document.getElementById(`s4-hw-explanation`);
+
+      if (isT4) {
+        if (subEl) subEl.textContent = `Google Colab Free T4 GPU · Parallel Tensor Execution`;
+        if (badgeEl) {
+          badgeEl.textContent = `Parallel CUDA Prefill`;
+          badgeEl.className = `tag tag-positive`;
+        }
+        if (preEffEl) preEffEl.textContent = `96% (612 tok/s Parallel Prefill)`;
+        if (preBarEl) { preBarEl.style.width = `96%`; preBarEl.className = `meter-fill is-positive`; }
+        if (decEffEl) decEffEl.textContent = `13.4 ms/token (74.8 tok/s)`;
+        if (decBarEl) { decBarEl.style.width = `88%`; decBarEl.className = `meter-fill is-positive`; }
+        if (memSatEl) memSatEl.textContent = `6.1 GB / 16.0 GB VRAM (38%)`;
+        if (memBarEl) { memBarEl.style.width = `38%`; memBarEl.className = `meter-fill is-positive`; }
+        if (expEl) {
+          const span = expEl.querySelector(`span`);
+          if (span) span.textContent = `T4 Tensor Cores unpack K-quant weights in parallel registers, removing the CPU variable-block unpacking bottleneck and sustaining 612 tok/s context prefill.`;
+        }
+      } else {
+        if (subEl) subEl.textContent = `Windows 11 CPU · K-Quant Block Unpacking Telemetry`;
+        if (badgeEl) {
+          badgeEl.textContent = `-10% to -17% CPU Prefill`;
+          badgeEl.className = `tag tag-warning`;
+        }
+        if (preEffEl) preEffEl.textContent = `84% (-16% K-Quant Unpacking Penalty)`;
+        if (preBarEl) { preBarEl.style.width = `84%`; preBarEl.className = `meter-fill is-warning`; }
+        if (decEffEl) decEffEl.textContent = `54.3 ms/token (18.4 tok/s)`;
+        if (decBarEl) { decBarEl.style.width = `58%`; decBarEl.className = `meter-fill`; }
+        if (memSatEl) memSatEl.textContent = `6.1 GB / 8.0 GB RAM (76%)`;
+        if (memBarEl) { memBarEl.style.width = `76%`; memBarEl.className = `meter-fill is-positive`; }
+        if (expEl) {
+          const span = expEl.querySelector(`span`);
+          if (span) span.textContent = `CPU execution incurs a -10% to -17% prefill throughput penalty on Q4_K_M/Q5_K_M due to AVX2 super-block unpacking overhead, while decode remains strictly memory-bandwidth bound.`;
+        }
+      }
+    }
+
+    function exportZenodoBundle() {
+      const bundle = {
+        schema: `datacite-4.5`,
+        doi: `10.5281/zenodo.1428571`,
+        title: `Quantization Versus Retrieval Precision in Local Educational RAG`,
+        corpus: `OpenStax Introduction to Python Programming (300-item QA: 150 Conceptual, 105 Syntactic, 45 Abstention)`,
+        environment: {
+          docker: `v26.1.0 (--network none)`,
+          ollama: `v0.1.32`,
+          decoding: `greedy (T=0.0)`,
+          mlflow: `v2.12.1`,
+          langfuse: `enabled`
+        },
+        study1_peak: { paradigm: `hybrid_bm25_dense_cross_encoder`, recallAt5: 0.865, mrr: 0.768, ndcg10: 0.792 },
+        study2_highlight: { config: `8B_Q4_K_M`, rag_nli: 0.742, closed_book_nli: 0.312, net_gain: 0.430, format_failure_pct: 19.4 },
+        statistical_rigor: { bootstrap_resamples: 10000, correction: `Holm-Bonferroni (p_adj < 0.05)`, cohens_kappa: 0.76 }
+      };
+
+      const jsonText = JSON.stringify(bundle, null, 2);
+      const area = document.getElementById(`zenodo-status-area`);
+      const pre = document.getElementById(`zenodo-preview-json`);
+      if (area) area.style.display = `flex`;
+      if (pre) pre.textContent = jsonText;
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: jsonText,
+          contentType: `text/plain`,
+          encoding: `UTF-8`,
+          filename: `zenodo-datacite-bundle.json`
+        });
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, `&amp;`)
+        .replace(/</g, `&lt;`)
+        .replace(/>/g, `&gt;`)
+        .replace(/"/g, `&quot;`);
+    }
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    async function initWorkbench() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === `object`) {
+            Object.assign(appState, saved);
+          }
+        } catch (e) {}
+      }
+
+      // Sync DOM controls with state
+      applyTheme(appState.theme);
+      switchTab(appState.activeTab);
+      selectHardware(appState.hardware);
+
+      const topkSlider = document.getElementById(`s1-topk-slider`);
+      const spanSlider = document.getElementById(`s1-span-slider`);
+      const rerankSel = document.getElementById(`s1-rerank-select`);
+      const sampleSel = document.getElementById(`s1-sample-select`);
+      if (topkSlider) topkSlider.value = appState.study1TopK;
+      if (spanSlider) spanSlider.value = appState.study1Threshold;
+      if (rerankSel) rerankSel.value = appState.study1Rerank;
+      if (sampleSel) sampleSel.value = appState.study1Sample;
+
+      const qSlider = document.getElementById(`s2-quant-slider`);
+      const rSlider = document.getElementById(`s2-ram-slider`);
+      const cbSel = document.getElementById(`s2-baseline-select`);
+      if (qSlider) qSlider.value = appState.study2QuantIdx;
+      if (rSlider) rSlider.value = appState.study2RamBudget;
+      if (cbSel) cbSel.value = appState.study2CompareMode;
+
+      const s3Sel = document.getElementById(`s3-quant-compare`);
+      if (s3Sel) s3Sel.value = appState.study3QuantMode;
+
+      renderStudy1();
+      renderStudy2();
+      renderStudy3();
+      renderStudy4();
+
+      if (window.lucide && typeof window.lucide.createIcons === `function`) {
+        window.lucide.createIcons();
+      }
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, initWorkbench);
+  </script>
+</body>
+</html>

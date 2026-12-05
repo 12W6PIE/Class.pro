@@ -12,7 +12,8 @@ The project investigates how low-bit GGUF weight quantization and structure-awar
 
 ## Repository Structure
 - `_Context/` - student profile, locked research dossier, and project state.
-- `_Deliverables/` - 1-Page Project Brief, NotebookLM slide deck, infographic, mind map, and formal course outputs.
+- `_Deliverables/` - 1-Page Project Brief, NotebookLM interactive web app, architecture diagram, slide deck, infographic, mind map, and formal course outputs.
 - `_Docs/` - course playbooks, student guides, and NotebookLM research prompts.
 - `_X_Pros/` - external course repositories such as `Prime.pro`, ignored by Git.
 - `backups/` - backup copies of modified project files and grilling loop records.
+- `source/workbench/` - modular React, TypeScript, and Vite MVP dashboard for RAG retrieval, quantization, faithfulness, and hardware evaluation.
