@@ -1,9 +1,9 @@
 # Project State & Multi-Turn Persistence Record (`state.md`)
 
-> **Checkpoint Phase:** End of Phase 1 (Classes 1 & 2 - Ideation, Grilling Loop Convergence, SOTA Alignment, and 1-Page Project Brief)  
-> **Active Operational Mode for Next Session:** `STATE 2: Active Execution Mode` (Unlocking Class 3 / Phase 2 Literature Synthesis `02_literature_coo`)  
+> **Checkpoint Phase:** Phase 2 Active Execution (NotebookLM Strategy Synthesis, Interactive HTML Deliverable, and Task T1 Modular MVP Workbench)  
+> **Active Operational Mode for Next Session:** `STATE 2: Active Execution Mode` (Phase 2 Literature Synthesis & Experimental Pipeline Implementation)  
 > **Student Identity:** Felix Login ID `12` | Bachelor of Science in Computer Science (3rd Year, 5th Semester)  
-> **Last Updated:** 2026-11-23
+> **Last Updated:** 2026-12-06
 
 ---
 
@@ -69,4 +69,12 @@ phase1_exit_handoff:
     - "3. Download the CC BY 4.0 OpenStax Introduction to Python Programming source text and lock the document ingestion schema"
     - "4. Draft the annotation guidelines and stratified sampling plan for the 300-item QA benchmark (255 answerable + 45 unanswerable)"
 ```
+
+---
+
+## 5. Task T1 Progress Checkpoint (2026-12-06)
+
+- **NotebookLM Deliverables Completed:** Slide deck (`Quantization_vs_Retrieval_Precision_in_RAG.pdf`), experimental infographic (`RAG_Experimental_Infographic.webp`), mind map (`RAG_Mind_Map.webp`), architecture diagram (`RAG_Architecture_Diagram.webp`), and standalone interactive HTML web app (`Quantization_vs_Retrieval_Precision_RAG_Interactive_Web_App.html`).
+- **Strategic MVP Workflow Completed:** Prompts (`_Docs/NotebookLM/notebooklm_strategy_mvp_prompts.md`), feature synthesis (`_Docs/NotebookLM/report_mvp_features.md`), and Canvas meta-prompt (`_Docs/NotebookLM/prompt_mvp_canvas.md`).
+- **Multi-File MVP Workbench (`T1`):** Refactored into `source/workbench/` (React 18 + TypeScript + Vite + Tailwind CSS), aligned with actual student laptop specs (`AMD Ryzen 7 5825U`, 16 GB RAM), verified via `tsc --noEmit && vite build` and live browser QA, and documented in `_Docs/T1_implementation_plan.md` and `_Docs/T1_task_completion_report.md`.
 
